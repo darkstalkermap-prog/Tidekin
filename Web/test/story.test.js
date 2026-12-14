@@ -1,0 +1,95 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {advance, award, completed, deadline, fresh, gates, goal, land, lesson, ready, ridges, startEscape, storyStep, valid} from '../src/campaign.js'
+import {adventureList, chapters, prompt} from '../src/journal.js'
+
+const fruit=[[0,13],[6,15],[-4,10]]
+test('A completed expedition never becomes the shore objective again at its own gate',()=>{
+ for(const [id,gate] of Object.entries(gates)){
+   const family=fresh()
+   family.pos=[...gate.at]
+   award(family,id)
+   assert.equal(goal(family,fruit)[2],'Feed')
+   const cards=adventureList(family)
+   assert.ok(!cards.includes('data-go="'+id+'"'))
+   assert.ok(cards.includes('data-go="replay-'+id+'"'))
+   assert.ok(advance(family,'armor'))
+   assert.equal(award(family,id),false)
+   assert.equal(ready(family),false)
+   assert.equal(advance(family,'armor'),false)
+ }
+})
+
+test('Three different adventures reach the village with no meal grind',()=>{
+ const s=fresh()
+ for(const id of ['cloud','wind','reef']){
+   assert.equal(storyStep(s),0)
+   award(s,id)
+   assert.equal(lesson(s),id)
+   assert.ok(advance(s,'armor'))
+ }
+ assert.equal(s.gen,4)
+ assert.equal(storyStep(s),1)
+ assert.equal(goal(s,fruit)[2],'Gather')
+ assert.equal(startEscape(s,'east'),false)
+ assert.ok(valid(s))
+})
+
+test('A 0.17 save gets credit once per completed quest, retaining partially fed progress',()=>{
+ const s=fresh()
+ delete s.taught;delete s.track;delete s.finish
+ s.meals=2;s.star=3;s.trips=['reef']
+ assert.ok(valid(s))
+ assert.ok(advance(s,'wings'))
+ assert.equal(s.meals,2)
+ const reload=JSON.parse(JSON.stringify(s))
+ assert.equal(lesson(reload),'star')
+ assert.ok(advance(reload,'armor'))
+ assert.equal(ready(reload),false)
+ assert.equal(reload.meals,2)
+ assert.equal(completed(reload).length,2)
+ reload.meals++
+ assert.ok(advance(reload,'legs'))
+ assert.equal(reload.gen,4)
+ assert.equal(reload.meals,0)
+})
+
+test('Tracking Starfall survives a reload and stops at the last bloom',()=>{
+ const s=fresh()
+ s.track='star';s.star=2;s.notes=3
+ const again=JSON.parse(JSON.stringify(s))
+ assert.ok(valid(again))
+ const g=goal(again,fruit)
+ assert.equal(g[2],'Sing')
+ assert.match(prompt(again,g,true,true)[1],/3 \/ 4 notes/)
+ again.star=3;again.notes=0
+ assert.equal(goal(again,fruit)[2],'Feed')
+ assert.equal(lesson(again),'star')
+ assert.ok(advance(again,'armor'))
+ assert.equal(ready(again),false)
+})
+
+test('Escaping either ridge ends the story and clears all automatic objectives across reloads',()=>{
+ for(const id of Object.keys(ridges)){
+   const s=Object.assign(fresh(),{gen:4,wood:2,towers:2,charted:true})
+   assert.equal(storyStep(s),3)
+   assert.equal(startEscape(s,'unknown'),false)
+   assert.ok(startEscape(s,id))
+   assert.equal(startEscape(s,id),false)
+   s.pos=ridges[id]
+   s.remaining=0;assert.equal(land(s),false)
+   s.remaining=deadline(s)-12;assert.ok(land(s))
+   const again=JSON.parse(JSON.stringify(s))
+   assert.ok(valid(again))
+   assert.equal(again.finish,id)
+   assert.equal(storyStep(again),4)
+   assert.equal(goal(again,fruit),null)
+   assert.equal(startEscape(again,'east'),false)
+   assert.equal(land(again),false)
+   assert.equal(chapters(again).match(/class="done"/g).length,4)
+   again.track='star'
+   assert.equal(goal(again,fruit)[2],'Sing')
+   again.star=3
+   assert.equal(goal(again,fruit),null)
+ }
+})

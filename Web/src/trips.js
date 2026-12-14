@@ -116,6 +116,21 @@ function lens(cam) {
   const film = Math.tan((cam.fov || 54) * pi / 360)
   return clamp(.51 / film * max(1, 1.04 / cam.aspect), .88, 1.94)
 }
+// A tap acts immediately. A player already holding the shared action button
+// can keep holding when Swim becomes Bloom or Lift becomes Free ray.
+function interaction(seconds) {
+  let elapsed=0
+  return (dt,input,ready)=>{
+    elapsed=ready && input.held ? elapsed+dt : 0
+    if(!ready || (!input.tap && elapsed<seconds)) return false
+    elapsed=0
+    return true
+  }
+}
+
+function returning(title,hint,done) {
+  return {title,hint,progress:'Complete',action:'Done',returning:true,done}
+}
 function petals(b, p, size, colors, n, pitch) {
   for (let k = 0; k < n; k++) {
     b.leaf(colors[k % colors.length], p, tau * k / n, pitch + .14 * sin(k * 2.4), size, size * .27)
@@ -295,7 +310,8 @@ function reef(scene, camera, hero, paint) {
   // animal toward the next bloom, with free steering to either side.
   const pos=v(0,3,2.65)
   const origin=pos.clone()
-  let leg=0,t=0,bearing=Math.atan2(4,16.35),yaw=bearing,side=0,thrust=0,finish=0,ready=true
+  const collect=interaction(.52)
+  let leg=0,t=0,bearing=Math.atan2(4,16.35),yaw=bearing,side=0,thrust=0,finish=0
   return {
     step(dt,input){
       t+=dt
@@ -305,7 +321,6 @@ function reef(scene, camera, hero, paint) {
       const normal=v(-dir.z,0,dir.x)
       const gap=delta.dot(dir)
       let near=goal && delta.length()<3.35
-      if(!input.held) ready=true
       if(input.tap && !near) thrust=.72
       thrust=max(0,thrust-dt)
       const push=input.held || thrust>0
@@ -333,12 +348,11 @@ function reef(scene, camera, hero, paint) {
       focus.y+=.94
       camera.lookAt(focus)
       sky()
-      if(goal && near && input.tap && ready){
+      if(collect(dt,input,near)){
         pulse.start(goal.clone().add(v(0,.45,0)))
         origin.copy(pos)
         leg++
         side=0
-        ready=false
         thrust=0
       }
       flowers.forEach((update,i)=>update(t,dt,i<leg,i===leg))
@@ -346,14 +360,16 @@ function reef(scene, camera, hero, paint) {
       drift(t)
       pulse.update(dt)
       const next=route[leg+1]
-      const distance=next ? pos.distanceTo(next) : 0
-      const close=next && distance<3.35
+      if(!next) return returning('Undertow','Gardens restored • Returning to shore',finish>=1.1)
+      const distance=pos.distanceTo(next)
+      const close=distance<3.35
+      const home=leg===3
+      const action=home?'Return':'Bloom'
       return {
         title:'Undertow',
-        hint: !next ? 'The three gardens sing again.' :
-          close ? leg===3 ? 'Tap Return at the blue spring' : 'Tap Bloom to wake the '+names[leg] :
-          'Swim to the '+names[leg]+' • '+Math.ceil(distance)+' m',
-        progress:min(3,leg)+' / 3',action:close ? leg===3?'Return':'Bloom' : 'Swim',done:finish>=1.1
+        hint:close ? (input.held?'Keep holding ':'Tap ')+action+(home?' to finish':' to wake the '+names[leg]) :
+          'Hold Swim to reach the '+names[leg]+' • '+Math.ceil(distance)+' m',
+        progress:home?'Final swim':leg+' / 3 gardens',action:close?action:'Swim',done:false
       }
     }
   }
@@ -489,21 +505,23 @@ function wind(scene,camera,hero,paint) {
   const glints=dust(scene,paint,v(0,12,55),v(28,8,112),215,0xfff6cb,132)
   const pos=v(0,12,0)
   const last=v(-4,15,113)
-  let t=0,k=0,dx=0,lean=0,boost=0,free=0
+  const release=interaction(.62)
+  let t=0,k=0,dx=0,lean=0,boost=0,free=0,waiting=0
   return {
     step(dt,input) {
       t+=dt
       let goal=route[k] || last
       const gap=goal.z-pos.z
-      const reach=!route[k] && gap<4.35
-      if(input.tap){
-        if(reach && !free) {free=.001; pulse.start(last)}
-        else boost=1.24
-      }
+      if(route[k] && input.tap) boost=1.24
       boost=max(0,boost-dt)
       const lifting=boost>0 || input.held
       const aim=goal.x-pos.x
-      const velocity=route[k] && !free ? -input.x*6.4 : clamp(aim*2,-5,5)
+      // Let a missed hoop catch the glider. After a short pause, holding
+      // Lift with the stick centered rides the current back to the middle.
+      const stalled=route[k] && gap<=3.91 && Math.hypot(aim,goal.y-pos.y)>=2.14
+      waiting=stalled && abs(input.x)<.1 ? waiting+dt : 0
+      const assist=waiting>.65 && lifting
+      const velocity=!route[k] || assist ? clamp(aim*2,-5,5) : -input.x*6.4
       dx+=(velocity-dx)*settle(7,dt)
       if(!free){
         pos.x=clamp(pos.x+dx*dt,-11,11)
@@ -520,7 +538,12 @@ function wind(scene,camera,hero,paint) {
         if(route[k] && pos.z>=goal.z-.002 && aligned) {
           pulse.start(goal)
           k++
+          waiting=0
           boost=max(boost,.52)
+        }
+        if(release(dt,input,!route[k] && last.z-pos.z<4.35)){
+          free=.001
+          pulse.start(last)
         }
       } else {
         free+=dt
@@ -544,15 +567,21 @@ function wind(scene,camera,hero,paint) {
       camera.lookAt(pos.x*.65+goal.x*.35,pos.y+.42,pos.z+6)
       sky()
       pulse.update(dt)
+      if(free) return returning('Windways','Windray freed • Returning to shore',free>=2.2)
+      if(!route[k]){
+        const reach=last.z-pos.z<4.35
+        return {title:'Windways',progress:'Rescue',action:reach?'Free ray':'Glide',done:false,
+          hint:reach ? input.held?'Keep holding to free the windray':'Tap Free ray to finish' :
+            'Six hoops cleared • Gliding to the windray'}
+      }
       const offset=goal.x-pos.x
-      let hint='Glide through the bright hoop'
-      if(free) hint='The windray is free!'
-      else if(!route[k]) hint=reach ? 'Tap Free ray to let it fly' : 'Follow the windray'
+      let hint
+      if(waiting>.65) hint=input.held?'Keep holding Lift to line up':'Hold Lift to line up with this hoop'
       else if(abs(offset)>1.51) hint='Steer '+(offset>0?'left':'right')+' and hold Lift'
       else if(pos.y<goal.y-1) hint='Hold Lift to climb into the hoop'
       else if(pos.y>goal.y+1.62) hint='Glide down toward the lower hoop'
       else hint='Hold Lift and ride the updraft'
-      return {title:'Windways',hint,progress:k+' / 6',action:reach?'Free ray':'Lift',done:free>=2.2}
+      return {title:'Windways',hint,progress:k+' / 6 hoops',action:'Lift',done:false}
     }
   }
 }
@@ -666,20 +695,27 @@ function clouds(scene,camera,hero,paint) {
   const fern=cloudBird(scene,paint,1.22), adult=cloudBird(scene,paint,1.53)
   const pulse=signal(scene,paint,0xffdf69), drift=dust(scene,paint,v(0,4,23),v(28,16,56),210,0xffe887,17)
   const pos=pads[0].clone(), from=v(), to=v()
+  const leap=interaction(.53)
+  let buffered=false
   let t=0,step=0,age=0,flight=false,chosen=false,found=0,finish=0,look=0,steer=0
   return {
     step(dt,input) {
       t+=dt
       const n=step+1
+      // Accept a slightly early jump during landing, but never turn a
+      // buffered jump into a call to Fern.
+      if(flight && n<6 && age>.77 && input.tap) buffered=true
       if(!flight && !finish){
+        const act=leap(dt,input,true) || buffered
+        buffered=false
         if(step===6){
-          if(input.tap) {finish=.001;pulse.start(nest)}
+          if(act) {finish=.001;pulse.start(nest)}
         }else{
           if(abs(input.x)>.33) steer=Math.sign(input.x)
           const gold=routes[n] && routes[n]===steer
           to.copy(gold ? seeds[n].q:pads[n])
           look=turn(look,Math.atan2(to.x-pos.x,to.z-pos.z),settle(7,dt))
-          if(input.tap){
+          if(act){
             chosen=!!gold
             flight=true
             from.copy(pos)
@@ -719,13 +755,17 @@ function clouds(scene,camera,hero,paint) {
       const crop=clamp(camera.aspect*.2,.09,.32)
       camera.lookAt(pos.x+(frame.x-pos.x)*crop,baseY+.65+(flight ? .85*sin(pi*age) : 0),pos.z+3)
       sky(); drift(t); pulse.update(dt)
+      if(finish) return {
+        ...returning('Cloudroot','Fern is safe • Returning to shore',finish>=2.34),
+        progress:'Home • '+found+' seeds',seeds:found
+      }
       const dir=routes[step+1]
-      let hint='Tap Jump to cross to the next crown'
-      if(finish)hint='Fern is back with her flock!'
-      else if(flight)hint=chosen?'Catch the amber seed':'Landing on the next crown'
-      else if(step===6)hint='Tap Call to reunite Fern with her parent'
-      else if(dir)hint=steer===dir?'Amber route selected • tap Jump':'Steer '+(dir>0?'right':'left')+' for a seed, then jump'
-      return {title:'Cloudroot',progress:step+' / 6 • '+found+' seeds',hint,action:step===6?'Call':'Jump',done:finish>=2.34}
+      let hint='Tap Jump for the next crown, or hold to chain jumps'
+      if(flight)hint=chosen?'Landing on an amber seed':'Landing on crown '+n+' of 6'
+      else if(step===6)hint=input.held?'Keep holding to call Fern':'Tap Call to reunite Fern with her parent'
+      else if(dir)hint=steer===dir?'Amber route selected • tap Jump':'Tap Jump, or steer '+(dir>0?'right':'left')+' first for a seed'
+      return {title:'Cloudroot',progress:(step===6?'Nest':step+' / 6')+' • '+found+' seeds',
+        seeds:found,hint,action:step===6?'Call':'Jump',done:false}
     }
   }
 }
@@ -734,7 +774,15 @@ export function trip(id,scene,camera,hero) {
   if(hero.root.parent!==scene) scene.add(hero.root)
   const make={reef,wind,cloud:clouds}[id]
   if(!make) throw new RangeError('Unknown expedition '+id)
-  return make(scene,camera,hero,painter())
+  const run=make(scene,camera,hero,painter())
+  // Keep a completed result stable across the controller's return to shore.
+  let result
+  return {
+    step(dt,input={}) {
+      if(!result?.done) result=run.step(dt,{x:0,y:0,...input})
+      return result
+    }
+  }
 }
 
 

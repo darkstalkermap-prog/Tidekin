@@ -54,7 +54,7 @@ export function cell(canvas) {
   const clusters=meals.map(([x,y])=>({x,y}))
   const blue={x:0,y:0}
   let time=0,stage=0,mask=0,hurt=0,split=0,burst=0,bloom=0,mana=1,seedFlash=0
-  let boosted=false,spent=false,shield=false,loss=false,bonus=0
+  let boosted=false,spent=false,shield=false,loss=false,adapted=false,blocked=false,bonus=0
   const history=[]
   let w,h,scale,ox,oy,portrait
   function dimensions(){
@@ -100,7 +100,7 @@ export function cell(canvas) {
       split=max(0,split-dt)
       if(!split){
         stage++;history.length=0
-        mana=1;shield=false;spent=false;trail.length=0;hurt=0
+        mana=1;shield=false;spent=false;trail.length=0;hurt=0;adapted=false
         resetHazards()
         scatter(hero,'#b5ffe8',22,1.2)
       }
@@ -165,8 +165,11 @@ export function cell(canvas) {
       }
       confine(o)
       if(hurt<=0&&distance(o,hero)<38){
-        loss=!shield&&history.length>0
-        if(loss)history.pop()
+        // After losing a cluster, the membrane toughens for this pool.
+        // Further stings still knock the cell away, but keep its progress.
+        blocked=shield
+        loss=!shield&&!adapted&&history.length>0
+        if(loss){history.pop();adapted=true}
         const a=atan2(hero.y-o.y,hero.x-o.x)
         o.x-=72*cos(a);o.y-=72*sin(a);confine(o)
         hero.vx=228*cos(a);hero.vy=228*sin(a)
@@ -490,7 +493,7 @@ export function cell(canvas) {
   targets()
   function step(dt,input={}){
     dimensions()
-    if(input.tap&&!spent)burst=.46
+    if(input.tap&&!spent&&!split&&stage<3)burst=.46
     let left=min(.12,max(0,dt))
     while(left>1e-7){
       const h=min(1/60,left)
@@ -509,17 +512,20 @@ export function cell(canvas) {
       aim=portrait?[-dy,dx]:[dx,dy]
     }
     const done=stage===3
-    const title=done?'Ready for shore':'Tidal film · '+(stage+1)+' / 3'
+    const title=done?'Ready for shore':'Tidal pool '+(stage+1)+' of 3'
     const hint=done?'Your first lineage is ready.'
-      :split?'Dividing · growth carries into the next pool'
-      :hurt>3.3?(loss?'Stung · reclaim the lost gold cluster':'Your membrane is recovering')
-      :seedFlash>0?'Blue gift · one sting blocked and burst restored'
+      :split?(stage===2?'Final division · heading to shore':'Dividing · next up is pool '+(stage+2))
+      :hurt>3.3?(loss?'Stung · reclaim the gold you dropped'
+        :blocked?'Blue shield absorbed the sting'
+        :adapted?'Tougher membrane · your gold is safe':'Your membrane is recovering')
+      :seedFlash>0?'Blue shield · fins unlocked for shore'
+      :(input.held||burst)&&hypot(input.x||0,input.y||0)<=.04?'Steer while holding Burst to swim faster'
       :predators.some((o,i)=>i<=stage&&o.warn>0)?'Pink charge · burst sideways to escape'
-      :spent?'Release burst to recover'
+      :spent?'Burst recharging · keep swimming'
       :shield?'Collect gold · a blue gift protects your cell'
       :time<6?'Swim to the gold clusters · avoid pink tendrils'
       :'Collect gold · blue gifts protect your membrane'
-    const progress=(done?3:history.length)+' / 3'
+    const progress='Gold '+(done?3:history.length)+' / 3'
     return {title,hint,action:'Burst',progress,aim,done,gifts:bonus,mask,meals:stage*3+history.length}
   }
   return {step}

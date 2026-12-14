@@ -2,14 +2,27 @@
 
 Lead Pip and your family to high ground before the flood. The browser edition is a shorter, standalone campaign with its own island, expeditions and progression. It uses WebGL 2 and supports keyboard, mouse and touch.
 
-## Play
+## How to finish
 
-1. **Begin as a cell** or **Start on shore**. As a cell, collect three gold clusters in each of three pools. Blue gifts block a sting.
-2. On shore, follow the compass to sunfruit. Feed Pip three times, then choose an inherited trait. Repeat until generation four.
-3. Gather reeds and build two watchtowers at the village. Launch into orbit and scan four worlds.
-4. Choose **Dawn Spires** or **Moonwood** to start the flood timer. Reach the ridge and use **Call** before time runs out.
+Choose **Begin as a cell** or **Start on shore**. A cell collects three gold clusters in each of three pools. Blue gifts block a sting. On shore the Map shows four story milestones. Hold **↑** or **Follow** to approach the gold diamond, then use **E** or tap the gold action.
 
-Open the map for optional adventures. Undertow grants fins, Windways grants wings and Cloudroot grants spring legs. Each first clear adds three seconds to the escape. Each wing rank adds two seconds and each amber seed in your best Cloudroot run adds one. Sing in the green band at all three Starfall flowers to unlock the protective Lantern call.
+1. **Raise four generations.** Each time you feed Pip three gold fruits or finish a new adventure, choose a trait. Make three choices to reach generation four. You can mix these methods, and finishing an adventure preserves any partial meal count.
+2. **Build two watchtowers.** Gather a bundle of reeds, return to the village and build. Repeat with the second bundle.
+3. **Survey four worlds.** Launch from the village. Steer to each planet and hold or tap **Scan** inside its ring.
+4. **Rescue Pip.** Choose Dawn Spires or Moonwood to start the flood timer. Follow the diamond and use **Call** once Pip catches up. One successful rescue completes the story. Finish at the title or choose free exploration without another flood.
+
+## Adventures
+
+Start adventures from **Map**. Crossing an entrance never starts an adventure or changes your objective. Finished expeditions have a check mark and a separate replay confirmation. Replays give no extra evolution. Each of the three expeditions adds three seconds to the escape on its first completion. Each wing rank adds two seconds and each amber seed in your best Cloudroot run adds one.
+
+| Adventure | How to finish | Gift |
+| --- | --- | --- |
+| Undertow | Bloom three gardens. Swim to the beacon and use Return. | Tide fins |
+| Windways | Guide the windray through six hoops, then use Free ray. | Wind sails |
+| Cloudroot | Jump to the sixth crown and call Fern at the nest. | Spring legs |
+| Starfall Grove | Sing in the green band at three flowers. Match two, then three, then four notes. | Lantern call |
+
+Hold the gold action button or Space through a changing expedition prompt. Starfall still needs individual timed notes. Select **Return to the family story** on the map to stop tracking the flowers. Completed blooms and notes remain saved.
 
 ## Controls
 
@@ -17,19 +30,19 @@ Open the map for optional adventures. Undertow grants fins, Windways grants wing
 | --- | --- | --- |
 | Move or steer | WASD or arrows | Left stick |
 | Look on shore | Drag to turn, wheel to zoom | Drag the view |
-| Face or follow the goal | Q to face, hold ↑ to follow | Tap Face to turn or hold it to follow |
+| Face or follow the goal | Q to face, hold ↑ to follow | Tap Follow to turn or hold to move |
 | Interact or use the current ability | E, Space or Enter | Gold button |
 | Sprint | Hold Shift | Hold Run |
 | Bite | F or left click | Bite |
 | Brace | Hold B or right click | Hold Brace |
-| Lantern call | R | Call when available |
+| Lantern call | R | Lantern call above the health bar |
 | Map, help, pause | M, H, P or Escape | Map, ?, pause icon |
 
 Brace just before a lunge to counter. Release Run and Brace to recover breath.
 
 ## Saves
 
-Shore progress autosaves in this browser for this site. Resume with **Continue family**. In-progress expeditions restart on re-entry. Browser saves stay separate from the Unreal desktop edition and do not sync between devices. Clearing site data removes the save.
+Shore progress autosaves in this browser for this site. Resume with **Continue family**. Saves from 0.17 receive one evolution choice per completed adventure until generation four. A finished family opens with **View completed story**. In-progress expeditions restart on re-entry. Browser saves stay separate from the Unreal desktop edition and do not sync between devices. Clearing site data removes the save.
 
 ## Build and run locally
 

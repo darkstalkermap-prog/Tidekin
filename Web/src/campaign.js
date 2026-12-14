@@ -7,7 +7,7 @@ export const gates = {
 export const traits={
   legs:['Spring legs','Run faster and spend less breath.'],
   armor:['Stone plates','Take less damage and bite harder.'],
-  fins:['Tide fins','Move faster in water and heal when you drink.'],
+  fins:['Tide fins','Swim faster and recover health in deep water.'],
   wings:['Wind sails','Get a tailwind while sprinting and more time to escape.']
 }
 export const blooms=[[-14,-16],[15,-22],[0,-38]], reeds=[[-10,21],[12,27]],village=[0,38]
@@ -17,7 +17,7 @@ export const dist=(a,b)=>Math.hypot(b[0]-a[0],b[1]-a[1])
 export const limit=(x,lo=0,hi=1)=>Math.min(hi,Math.max(lo,x))
 export function fresh(){
   return {version:1,pos:[0,17],heading:Math.PI,hp:100,breath:100,gen:1,meals:0,star:0,
-    rank:{legs:0,fins:0,wings:0,armor:0,star:0},eaten:[],trips:[],seeds:0,wood:0,towers:0,
+    rank:{legs:0,fins:0,wings:0,armor:0,star:0},eaten:[],trips:[],taught:[],track:'',finish:'',seeds:0,wood:0,towers:0,
     time:0,tide:0,route:'',remaining:0,charted:false,won:false,best:0,kills:0,ward:0,
     hunters:dens.map(at=>({pos:[...at],hp:100,attack:0,cool:0})),notes:0}
 }
@@ -27,6 +27,10 @@ export function valid(s){
     s.hunters.every(h=>point(h.pos)&&Number.isFinite(h.hp))&&Object.keys(fresh().rank).every(k=>Number.isFinite(s.rank?.[k]))&&
     Array.isArray(s.eaten)&&Array.isArray(s.trips)&&s.trips.every(k=>Object.hasOwn(gates,k))&&
     [s.time,s.gen,s.star,s.hp,s.meals,s.tide,s.towers,s.wood,s.remaining].every(Number.isFinite)&&s.star>=0&&s.star<=3&&
+    Number.isInteger(s.gen)&&s.gen>=1&&s.gen<=4&&s.meals>=0&&s.meals<=3&&
+    Number.isInteger(s.towers)&&s.towers>=0&&s.towers<=2&&
+    Number.isInteger(s.wood)&&s.wood>=s.towers&&s.wood<=Math.min(2,s.towers+1)&&
+    (!s.taught||Array.isArray(s.taught)&&s.taught.every(k=>completed(s).includes(k)))&&
     (!s.route||Object.hasOwn(ridges,s.route))
 }
 export function nearest(s,fruit){
@@ -34,19 +38,45 @@ export function nearest(s,fruit){
   fruit.forEach((p,i)=>{const r=dist(s.pos,p); if(!s.eaten.includes(i)&&r<d){d=r;n=i}})
   return n
 }
-export function goal(s,fruit,task){
-  if(s.route) return [ridges[s.route],s.route==='east'?'Dawn Spires':'Moonwood','Call','Lead Pip to the ridge. Call when you arrive.']
-  if(task==='star'&&s.star<3) return [blooms[s.star],'Starfall Grove','Sing','Find the next flower and echo its pulse.']
-  if(gates[task])return [gates[task].at,gates[task].name,'Enter',gates[task].tip]
-  if(s.gen<4) return [fruit[nearest(s,fruit)],'Raise Pip','Feed','Find gold fruit. Feed Pip three times to evolve.']
-  if(s.towers<2)return s.wood>s.towers?[village,'Found a village','Build','Carry the reeds to the watchtower site.']:
-    [reeds[s.wood],'Gather reeds','Gather','Find a reed bundle to build a watchtower.']
-  if(!s.charted)return [village,'Reach orbit','Launch','Launch from the village to survey four worlds.']
-  return [village,s.won?'The coast remembers':'The Long Tide','Escape',s.won?'Try the other ridge or explore the island.':'Choose an escape route at your village.']
+// A finished adventure can advance exactly one generation. Older saves keep
+// their meals and receive credit for adventures already completed.
+export function completed(s){
+  return s.star===3?[...s.trips,'star']:s.trips
+}
+export const adventureName=id=>id==='star'?'Starfall Grove':gates[id].name
+export const ridgeName=id=>id==='east'?'Dawn Spires':'Moonwood'
+export function lesson(s){
+  if(s.gen>=4)return ''
+  return completed(s).find(id=>!s.taught?.includes(id))||''
+}
+export function ready(s){
+  return s.gen<4&&(s.meals>=3||!!lesson(s))
+}
+export function goal(s,fruit,task=s.track){
+  if(s.route)return [ridges[s.route],ridgeName(s.route),'Call','Reach high ground and call Pip before time runs out.']
+  if(task==='star'&&s.star<3)return [blooms[s.star],'Starfall Grove','Sing','Find the next flower and sing in the green band.']
+  if(s.won)return null
+  if(s.gen<4)return [fruit[nearest(s,fruit)],['','Feed Pip','Raise the heir','Grow your family'][s.gen],'Feed','Feed Pip three gold fruits or finish a new adventure.']
+  if(s.towers<2)return s.wood>s.towers?[village,'Return to the village','Build','Carry the reeds to the village and build a tower.']:
+    [reeds[s.wood],'Gather reeds','Gather','Collect a bundle of reeds for the next tower.']
+  if(!s.charted)return [village,'Reach orbit','Launch','Launch from the village and scan four worlds.']
+  return [village,'The Long Tide','Escape','Choose an escape route at the village.']
+}
+export function storyStep(s){
+  return s.won?4:s.gen<4?0:s.towers<2?1:!s.charted?2:3
+}
+export function startEscape(s,id){
+  if(storyStep(s)!==3||!Object.hasOwn(ridges,id)||s.route)return false
+  s.route=id;s.remaining=deadline(s);s.tide=0;s.track=''
+  return true
 }
 export function advance(s,k){
-  if(!traits[k]||s.gen>=4||s.meals<3||s.rank[k]>=3) return false
-  s.rank[k]++; s.gen++; s.meals=0; s.breath=s.hp=100
+  if(!Object.hasOwn(traits,k)||!ready(s)||s.rank[k]>=3)return false
+  const id=lesson(s)
+  if(s.meals>=3)s.meals=0
+  else s.taught=[...(s.taught||[]),id]
+  s.rank[k]++;s.gen++;s.breath=s.hp=100
+  if(s.gen===4)s.meals=0
   s.hunters.forEach((h,i)=>{if(h.hp<=0 && dist(s.pos,dens[i])>6)Object.assign(h,{hp:100,pos:[...dens[i]],attack:0,cool:2})})
   return true
 }
@@ -69,8 +99,8 @@ export function strike(s,h,counter=false){
 }
 export function deadline(s){return 38+3*s.trips.length+2*s.rank.wings+s.seeds}
 export function land(s){
-  if(!s.route||s.remaining<=0||dist(s.pos,ridges[s.route])>3)return false
+  if(s.won||!s.route||s.remaining<=0||dist(s.pos,ridges[s.route])>3)return false
   s.best=Math.min(s.best||Infinity,deadline(s)-s.remaining)
-  s.route='';s.won=true;s.remaining=s.tide=0;return true
+  s.finish=s.route;s.route='';s.won=true;s.track='';s.remaining=s.tide=0;return true
 }
 

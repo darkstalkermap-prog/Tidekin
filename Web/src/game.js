@@ -5,7 +5,9 @@ import {cell} from './cell.js'
 import {orbit} from './orbit.js'
 import {groves} from './groves.js'
 import {trip} from './trips.js'
-import {gates,traits,blooms,village,ridges,limit,dist,dens,fresh,valid,goal,advance,award,strike,deadline,land} from './campaign.js'
+import {gates,traits,village,ridges,limit,dist,dens,fresh,valid,goal,advance,award,strike,deadline,land,completed,lesson,ready,adventureName,ridgeName,startEscape} from './campaign.js'
+import {button,chapters,guideText,journey,adventureList,prompt} from './journal.js'
+import {createHerd} from './herd.js'
 
 const $=id=>document.getElementById(id), all=q=>document.querySelectorAll(q)
 const {sin,cos,atan2,hypot,PI,min,max}=Math, V=T.Vector3
@@ -15,10 +17,10 @@ const key='tidekin.coast.v1', config='tidekin.settings'
 function read(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}}
 function write(k,data){try{localStorage.setItem(k,JSON.stringify(data));return true}catch{return false}}
 const opt={sound:true,quality:1,reverse:false,sensitivity:1,...read(config)}
-let s=fresh(),saved=read(key),mode='title',page='',task='',elapsed=0,saveIn=0,noticeTime=0,run=null,field=null
-let renderer,camera,island,garden,scene,guide,hero,partner,pip,beasts,shells,ray,ambient,sun,day=0
-let facing=0,tilt=.31,zoom=5,anim='',animTime=0,lastBite=0,warden=0,song=0,block=0,stepDelay=0,helpOn=false
-let ctx,via='',audioReady=false,down={},press={},pointer=null,stick=null,joy=[0,0],last=0
+let s=fresh(),saved=read(key),mode='title',page='',elapsed=0,saveIn=0,noticeTime=0,run=null,field=null
+let renderer,camera,island,garden,scene,guide,hero,partner,pip,beasts,shells,updateHerd
+let facing=0,tilt=.31,zoom=5,anim='',animTime=0,lastBite=0,warden=0,song=0,block=0,stepDelay=0
+let ctx,backPage='',down={},press={},pointer=null,stick=null,joy=[0,0],last=0
 const turn=(a,b,u)=>a+atan2(sin(b-a),cos(b-a))*u
 function notify(msg,time=3.5){put('notice',msg);noticeTime=time}
 function save(){
@@ -42,29 +44,28 @@ function chime(notes,amp=.045,span=.3){
     a.connect(g);g.connect(ctx.destination);a.start(start);a.stop(start+span+.02)
   })
 }
-const button=(id,t,tip='',strong=false)=>'<button data-go="'+id+'" class="'+(strong?'sun':'')+'">'+t+(tip?'<small>'+tip+'</small>':'')+'</button>'
+const touch=matchMedia('(pointer:coarse)')
+function onTouch(){return touch.matches||innerWidth<=850}
 function resetInput(){down={};press={};pointer=stick=null;joy=[0,0];$('stick').firstElementChild.style.transform=''}
 function lockMenus(open){
  for(const id of ['splash','toolbar','hud'])$(id).inert=open
 }
 function modal(id,title,content){
   lockMenus(true)
-  page=id;resetInput();show('modal',true)
-  $('body').innerHTML='<div class="section">Tidekin &nbsp; / &nbsp; '+(mode==='title'?'THE LONG TIDE':'GENERATION '+s.gen)+'</div><h2 id="dialog-heading">'+title+'</h2>'+content
+  page=id;resetInput();show('modal',true);$('sheet').dataset.page=id
+  const exit=id==='help'?'back':id==='map'?'close':''
+  const x=exit?'<button class="dismiss" aria-label="Close" data-go="'+exit+'">×</button>':''
+  $('body').innerHTML=x+'<div class="section">Tidekin &nbsp; / &nbsp; '+(mode==='title'?'THE LONG TIDE':'GENERATION '+s.gen)+'</div><h2 id="dialog-heading">'+title+'</h2>'+content
   $('sheet').scrollTop=0
   $('sheet').focus({preventScroll:true})
 }
 function dismiss(){lockMenus(false);page='';show('modal',false);resetInput()}
 function info(){
- modal('help','How to play',
- '<p><strong>Your goal</strong> is to get Pip to high ground before the Long Tide. The flood starts only when you choose an escape route.</p>'+
- '<p><strong>Swim.</strong> Collect three gold clusters in each pool. Burst past pink predators. Blue gifts protect you.</p>'+
- '<p><strong>On shore.</strong> Use WASD or the stick. Drag to look. Q faces your goal. Hold ↑ or hold Face to follow the compass. E or the gold button feeds Pip and interacts. Three meals let you pass on a trait.</p>'+
- '<p><strong>Defend.</strong> Bite with left click or F. Hold right click just before a lunge to counter. Stop sprinting to recover breath. A hunter at zero health stays gone for this generation.</p>'+
- '<p><strong>Explore.</strong> M opens the map. Excursions grant permanent traits. Build two towers and scan four worlds to unlock the escape.</p>'+
- button('back','Got it','',true))
+ backPage=page
+ modal('help','How to play',guideText(mode==='title'&&valid(saved)?saved:s,mode,garden.fruit))
 }
 function settings(){
+ if(page!=='settings')backPage=page
  modal('settings','Settings',
  button('full','Fullscreen <span>'+(document.fullscreenElement?'Exit':'Enter')+'</span>')+
  button('sound','Sound <span>'+(opt.sound?'On':'Off')+'</span>')+
@@ -76,17 +77,18 @@ function settings(){
 function pause(){
  if(mode==='title'||page)return
  save()
- modal('pause','Game paused',button('close','Resume','',true)+
+ modal('pause','Game paused',(mode==='shore'?'<p>'+journey(s,garden.fruit)+'</p>':'')+button('close','Resume','',true)+
  (mode==='shore'?(s.route?button('rest','Return to the pond'):button('map','Map & adventures')):(mode!=='cell'?button('leave','Return to shore') :''))+
  button('help','How to play')+button('settings','Settings')+button('title','Return to title'))
 }
 function map(){
  if(mode!=='shore'||s.route){if(s.route)notify('Finish the escape or use Pause to rest.');return}
- modal('map','Your coast','<canvas id="chart" width="760" height="422"></canvas>'+
- '<p>Choose a destination to track or start an expedition. You keep your place on shore.</p>'+
- button('main','Follow the family story',goal(s,garden.fruit,'')[3])+
- button('star','Starfall Grove <span>'+s.star+' / 3</span>',s.star===3?'Lantern call unlocked':'Follow the compass and sing to three flowers')+
- Object.entries(gates).map(([k,g])=>button(k,g.name+' <span>'+(s.trips.includes(k)?'Replay':'Explore')+'</span>',g.tip+' · '+traits[g.reward][0])).join('')+button('close','Close map'))
+ const target=goal(s,garden.fruit)
+ const story=s.won?button('ending','Story complete','View your rescue and family record',true):
+    button('main',s.track==='star'?'Return to the family story':'Follow the family story',journey(s,garden.fruit),true)
+ modal('map','Your coast','<div class="atlas"><div>'+story+chapters(s)+
+   '<canvas id="chart" width="760" height="422" aria-label="Island map"></canvas></div><div>'+
+   adventureList(s)+'</div></div>'+button('close','Back to shore'))
  const c=$('chart').getContext('2d')
  c.save();c.translate(380,210)
  for(let z=-72;z<72;z++)for(let x=-72;x<72;x++){
@@ -94,19 +96,38 @@ function map(){
    if(hypot(x,z)>70)continue
    c.fillStyle=y<0?'#166682':y<.5?'#c6b682':y<3?'#397565':y<6?'#50816e':'#a7b397';c.fillRect(x*2.78,z*2.78,3,3)
  }
- c.textBaseline='middle';c.font='600 22px system-ui'
- function pin(p,name,color,dir=1){const [x,y]=p.map(a=>a*2.78);c.beginPath();c.arc(x,y,7,0,PI*2);c.fillStyle=color;c.fill();c.textAlign=dir===1?'left':'right';c.strokeStyle='#09282b';c.lineWidth=5;c.strokeText(name,x+dir*15,y);c.fillText(name,x+dir*15,y)}
+ c.textBaseline='middle';c.font='600 28px system-ui'
+ function pin(p,name,color,dir=1){const [x,y]=p.map(a=>a*2.78);c.beginPath();c.arc(x,y,9,0,PI*2);c.fillStyle=color;c.fill();c.textAlign=dir===1?'left':'right';c.strokeStyle='#09282b';c.lineWidth=5;c.strokeText(name,x+dir*15,y);c.fillText(name,x+dir*15,y)}
  pin([0,-38],'Starfall','#e3c5ed');pin(village,'Village','#faf0bc');pin(ridges.east,'Dawn Spires','#fff3cc');pin(ridges.west,'Moonwood','#fff3cc',-1)
- pin(goal(s,garden.fruit,task)[0],'Goal','#ffd062');pin(s.pos,'You','#acfdec',-1);c.restore()
+ if(target)pin(target[0],'Goal','#ffd062')
+ pin(s.pos,'You','#acfdec',-1);c.restore()
 }
 function evolve(){
  save()
- modal('evolve','Pip is ready','<p>Choose the change your next generation will inherit. Inspect the new shape as you walk.</p>'+
- Object.entries(traits).filter(([k])=>s.rank[k]<3).map(([k,[name,tip]])=>button('evolve-'+k,name+' <span>'+s.rank[k]+' / 3</span>',tip)).join(''))
+ const id=s.meals>=3?'':lesson(s)
+ const reward=id?(id==='star'?'Lantern call':traits[gates[id].reward][0]):''
+ const intro=id?adventureName(id)+' complete · '+reward+' earned':'Pip ate three sunfruit'
+ modal('evolve','Generation '+(s.gen+1)+' of 4','<div class="nextstep"><strong>'+intro+'</strong><p>'+
+   (s.gen===3?'One last trait. Next, gather reeds to build the village.':'Choose a trait. Another new adventure or three fruit earns your next evolution.')+
+   '</p></div>'+
+   Object.entries(traits).filter(([k])=>s.rank[k]<3).map(([k,[name,tip]])=>button('evolve-'+k,name+' <span>'+s.rank[k]+' → '+(s.rank[k]+1)+'</span>',tip)).join(''))
+}
+function ending(){
+ const where=s.finish?' at '+ridgeName(s.finish):''
+ modal('win','Above the tide','<div class="nextstep"><strong>Story complete</strong><p>You called Pip to safety'+where+'. The waters receded and your family survived.</p></div>'+
+   chapters(s)+'<p>Escape time <strong>'+s.best.toFixed(1)+' s</strong> · Hunters defeated <strong>'+s.kills+'</strong> · Adventures <strong>'+completed(s).length+' / 4</strong></p>'+
+   button('title','Finish & return to title','Your completed story is saved.',true)+button('roam','Explore freely','No timer or required quests.'))
+}
+function afterAdventure(id,first){
+ if(ready(s)){evolve();return}
+ const gift=id==='star'?'Lantern call':traits[gates[id].reward][0]
+ modal('reward',adventureName(id)+' complete','<div class="nextstep"><strong>'+completed(s).length+' of 4 adventures complete</strong><p>'+
+    (first?gift+' unlocked.':'Replay finished. You already earned this trait.')+'</p></div>'+
+    '<p>'+journey(s,garden.fruit)+'</p>'+button(s.won?'roam':'main',s.won?'Explore freely':'Follow the family story','',true)+button('map','View map'))
 }
 function challenge(){
- modal('escape','The Long Tide','<p>Choose high ground. Lead Pip to the marker and call the family together. You have <strong>'+deadline(s)+' seconds</strong> from the moment you choose. Complete more expeditions to gain time.</p>'+
- button('east','Dawn Spires','Cross the red stone ridge.')+button('west','Moonwood','Climb the forest trail.')+button('close','Keep exploring'))
+ modal('escape','The Long Tide','<p>Choose high ground. Lead Pip to the marker and call the family together. You have <strong>'+deadline(s)+' seconds</strong> from the moment you choose. Reach the gold diamond and use Call to finish. Only one ridge is required.</p>'+
+ button('east','Dawn Spires','Cross the red stone ridge.')+button('west','Moonwood','Climb the forest trail.')+button('close','Choose later'))
 }
 function switchMode(next){
  mode=next;dismiss();show('splash',next==='title');show('hud',next!=='title')
@@ -116,9 +137,11 @@ function switchMode(next){
  document.querySelector('[data-go="pause"]').hidden=next==='title'
  $('moves').classList.toggle('single',!coast)
  for(const b of all('#moves button:not(#primary)'))b.hidden=!coast
- show('pulse',false);notify('',0);lastBite=animTime=0
+ show('primary',true);show('pulse',false);notify('',0);lastBite=animTime=0
  if(next==='title'){
-   document.querySelector('[data-go="continue"]').hidden=!valid(saved)
+   const resume=document.querySelector('[data-go="continue"]')
+   resume.hidden=!valid(saved)
+   resume.textContent=saved?.won&&!saved.track?'View completed story':'Continue family'
    document.querySelector('[data-go="cell"]').classList.toggle('sun',!valid(saved))
  }
 }
@@ -131,26 +154,35 @@ function shore(reset=true){
    })
  }
  run=field=null
- switchMode('shore');task=''
+ switchMode('shore')
  if(reset){facing=s.heading-PI;tilt=.32;zoom=5.35}
  hero.root.rotation.set(0,s.heading,0)
  const [x,z]=s.pos
  place(hero,s.pos);partner.root.rotation.y=pip.root.rotation.y=s.heading;place(partner,island.resolve(x-1.8,z+1.9));place(pip,island.resolve(x+1.6,z+2))
  partner.root.visible=pip.root.visible=true
  save()
- if(s.meals>=3&&s.gen<4)evolve()
+ if(ready(s))evolve()
 }
 function begin(id){
- if(id==='continue'){s=JSON.parse(JSON.stringify(saved));shore();return}
+ if(id==='continue'){
+   if(!valid(saved))return
+   s=JSON.parse(JSON.stringify(saved))
+   if(s.won){s.route='';s.remaining=s.tide=0}
+   if(s.star===3||s.route)s.track=''
+   shore()
+   if(s.won&&!s.track)ending()
+   else if(!page&&goal(s,garden.fruit))aim()
+   return
+ }
  if(valid(saved)&&page!=='replace'){
     modal('replace','Start a new family?', '<p>This replaces the family saved in this browser when you reach shore.</p>'+button('new-'+id,'Start again')+button('close','Keep my family','',true));return
  }
- s=fresh()
+ s=fresh();warden=block=song=0
  if(id==='cell'){switchMode(id);run=cell($('micro'))}
- else{shore();notify('Follow the arrow to the gold fruit. Feed Pip with E.')}
+ else{shore();notify('Three evolutions unlock the village. Open Map to see your path.')}
 }
 function expedition(id){
- save();switchMode(id)
+ s.track='';save();switchMode(id)
  if(id==='orbit'){run=orbit($('micro'));return}
  field=new T.Scene();field.background=new T.Color(0x87d6e6);lighting(field)
  hero.root.scale.setScalar(1)
@@ -172,27 +204,38 @@ function command(k){
  else if(k==='pause')pause()
  else if(k==='settings')settings()
  else if(k==='help')info()
- else if(k==='back'){dismiss();if(mode!=='title')pause()}
+ else if(k==='back'){dismiss();if(backPage==='pause')pause()}
  else if(k==='close')dismiss()
  else if(k==='map')map()
  else if(k==='title'){save();if(run&&mode!=='cell')shore();run=null;s=fresh();switchMode('title')}
  else if(k==='leave')shore()
- else if(k==='main'||k==='star'){
-   task=k==='star'&&s.star<3?'star':'';dismiss();aim()
-   if(k==='star'&&s.star===3)notify('Lantern plume active. Sing with R or the gold button.')
- }else if(gates[k])expedition(k)
+ else if(k==='main'||k==='star'||k==='roam'){
+   s.track=k==='star'&&s.star<3?'star':'';dismiss();aim();save()
+ }else if(k==='ending'&&s.won)ending()
+ else if(k==='lantern'){if(!page&&mode==='shore')call()}
+ else if(k.startsWith('replay-')&&s.trips.includes(k.slice(7))){
+   const id=k.slice(7)
+   modal('replay','Replay '+gates[id].name+'?','<p>You already finished this adventure. Replaying it is optional and won’t advance the story.</p>'+
+      button('map','Back to map','',true)+button('again-'+id,'Replay adventure'))
+ }else if(k.startsWith('again-')&&s.trips.includes(k.slice(6)))expedition(k.slice(6))
+ else if(gates[k]&&!s.trips.includes(k))expedition(k)
  else if(k==='retry'){s.route='';s.remaining=s.tide=0;s.pos=[0,35];s.hp=100;shore();challenge()}
  else if(k==='rest'){s.route='';s.remaining=s.tide=0;s.pos=[0,17];s.hp=s.breath=100;shore()}
- else if(ridges[k]){s.route=k;s.remaining=deadline(s);task='';dismiss();aim();save()}
+ else if(ridges[k]&&startEscape(s,k)){dismiss();aim();save()}
  else if(k.startsWith('evolve-')){
-   const trait=k.slice(7);if(advance(s,trait)){dismiss();chime([332,446,557,664]);notify('Generation '+s.gen+'  ·  '+traits[trait][0]+' inherited');save()}
+   const trait=k.slice(7)
+   if(advance(s,trait)){
+     dismiss();chime([332,446,557,664]);aim();save()
+     if(ready(s))evolve()
+     else notify(traits[trait][0]+' inherited · '+(s.gen===4?'Gather reeds for your first tower.':(4-s.gen)+' more evolution'+(s.gen===3?'':'s')+' to unlock the village.'))
+   }
  }else if(['sound','reverse','quality','sense'].includes(k)){
    if(k==='sense')opt.sensitivity=opt.sensitivity>=1.5?.5:opt.sensitivity+.25
    else opt[k]=k==='quality'?(opt[k]+1)%3:!opt[k]
    write(config,opt);resize();settings()
  }
 }
-function aim(){const p=goal(s,garden.fruit,task)[0];facing=atan2(s.pos[0]-p[0],s.pos[1]-p[1]);tilt=.33}
+function aim(){const p=scan()?.[0];if(!p)return;facing=atan2(s.pos[0]-p[0],s.pos[1]-p[1]);tilt=.33}
 function resize(){
  const w=innerWidth,h=innerHeight,ratio=min(devicePixelRatio,[.75,1.2,1.8][opt.quality],Math.sqrt(2400000/(w*h)))
  renderer.setPixelRatio(ratio);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()
@@ -229,19 +272,14 @@ function follow(a,x,z,dt,scale,rank={}){
  else place(a,[p.x,p.z])
  a.update(dt,d>2?'run':d>.25?'walk':'idle',rank,elapsed)
 }
-function scan(){
- const g=goal(s,garden.fruit,task)
- if(s.route||task)return g
- for(const gate of Object.values(gates))if(dist(s.pos,gate.at)<1.75&&dist(s.pos,g[0])>2.4)return [gate.at,gate.name,'Enter',gate.tip]
- if(s.star<3&&dist(s.pos,blooms[s.star])<3)return [blooms[s.star],'Starfall Grove','Sing','Echo the pulse to awaken the flower.']
- return g
-}
+// Side trips start from the map. Passing a gate can never replace the
+// diamond, even when returning to exactly the same place after a trip.
+function scan(){return goal(s,garden.fruit)}
+function inReach(g){return !!g&&dist(s.pos,g[0])<=(g[2]==='Feed'?2.48:2.95)}
 function invoke(g,close){
- const [p,name,act]=g
- if(!close){
-   if(s.star===3&&!s.ward&&!s.route){call();return}
-   aim();notify('Hold ↑ or hold Face to follow the compass.',1.6);return
- }
+ if(!g){map();return}
+ const [p,,act]=g
+ if(!close){aim();return}
  animTime=.75;anim='feed'
  if(act==='Feed'){
    const i=garden.fruit.indexOf(p)
@@ -249,29 +287,26 @@ function invoke(g,close){
    s.eaten.push(i);s.meals++;s.hp=min(100,s.hp+15)
    chime([498,631,756]);notify('Pip ate a sunfruit  ·  '+s.meals+' of 3')
    if(s.meals===3)evolve()
- }else if(act==='Enter'){
-   const id=Object.keys(gates).find(k=>gates[k].name===name)
-   if(id)expedition(id)
  }else if(act==='Sing'){
-   task='star';anim='sing'
+   anim='sing'
    if(Math.abs(song-.5)>.175){chime([210]);notify('Tap inside the green band.',1);return}
    s.notes++;song=0;chime([490,646,785])
    if(s.notes>=2+s.star){
      s.notes=0;s.rank.star=++s.star;s.hp=100;warden=12
-     if(s.star===3)task=''
+     if(s.star===3){s.track='';save();afterAdventure('star',true);return}
      notify(['Star feelers  ·  Find fruit from farther away','Amber fins  ·  Cheaper sprints','Lantern plume  ·  R calls the flock'][s.star-1])
    }
  }else if(act==='Gather'){s.wood++;notify('Reeds gathered. Return to the village.');chime([380,590])}
- else if(act==='Build'){s.towers++;notify('Watchtower raised.');chime([280,380,580,750])}
+ else if(act==='Build'){s.towers++;notify(s.towers===1?'First tower raised · Gather the second bundle.':'Both towers lit · Launch into orbit here.');chime([280,380,580,750])}
  else if(act==='Launch')expedition('orbit')
  else if(act==='Escape')challenge()
  else if(act==='Call'){
    if(pip.root.position.distanceTo(hero.root.position)>5){notify('Wait for Pip to reach you.');return}
-   if(land(s)){chime([370,490,610,740,986]);modal('win','Above the tide','<p>Pip reached high ground. Your family survived four generations and lit both watchtowers.</p><p>Best escape <strong>'+s.best.toFixed(1)+' s</strong> · Hunters killed <strong>'+s.kills+'</strong> · Adventures <strong>'+s.trips.length+' / 3</strong></p>'+button('close','Keep exploring','',true)+button('title','Return to title'))}
+   if(land(s)){save();guide.visible=false;chime([370,490,610,740,986]);ending()}
  }
  save()
 }
-function call(){if(s.star===3&&!s.ward){s.ward=24;warden=6;anim='sing';animTime=1.2;notify('Lantern call  ·  Family protected for 6 seconds');chime([510,730,984])}}
+function call(){if(s.star===3&&!s.ward){s.ward=24;warden=6;anim='sing';animTime=1.2;notify('Lantern call  ·  Family protected for 6 seconds');chime([510,730,984]);save()}}
 function combat(dt,input){
  let victim=null,range=9
  lastBite=max(0,lastBite-dt)
@@ -344,10 +379,10 @@ function coastal(dt,input){
       modal('lost','The tide arrived','<p>Pip is safe at the village. Choose a ridge and try again. All your traits are intact.</p>'+button('retry','Try again','',true)+button('rest','Return to shore'));return
    }
  }
- let g=scan(),p=g[0],d=dist(s.pos,p)
+ let g=scan()
  let x=input.x,y=input.y
- if((down.ArrowUp||down.follow)&&!down.KeyW){
-    aim();x=0;y=dist(s.pos,goal(s,garden.fruit,task)[0])<1.5?0:1
+ if(g&&(down.ArrowUp||down.follow)&&!down.KeyW){
+    aim();x=0;y=dist(s.pos,g[0])<1.5?0:1
  }
  const mov=min(1,hypot(x,y)),swim=ground(...s.pos)<s.tide*3-.31
  const fast=mov>.05&&input.speed&&s.breath>1&&!input.guard
@@ -362,9 +397,8 @@ function coastal(dt,input){
  }
  if(swim)s.hp=min(100,s.hp+dt*(1.5+s.rank.fins))
  song=(song+dt/(1.75-s.star*.14))%1
- g=scan();p=g[0];d=dist(s.pos,p)
- let close=d<=(g[2]==='Feed'?2.48:2.95)
- if(input.tap)invoke(g,close)
+ g=scan()
+ if(input.tap)invoke(g,inReach(g))
  if(input.call)call()
  if(mode!=='shore'||page)return
  combat(dt,input)
@@ -382,22 +416,28 @@ function coastal(dt,input){
  }
  garden.update(elapsed,s);island.update(elapsed,s.tide)
  aimCamera()
- g=scan();p=g[0];d=dist(s.pos,p);close=d<=(g[2]==='Feed'?2.48:2.95)
- guide.position.set(p[0],max(s.tide*3,ground(...p))+2.28+sin(elapsed*2.9)*.15,p[1])
- guide.rotation.y=elapsed*1.3
+ g=scan()
+ guide.visible=!!g;show('nav',!!g)
+ const close=inReach(g)
  const singing=close&&g[2]==='Sing'
- show('pulse',singing);$('pulse').firstElementChild.style.left=(song*99)+'%'
- const tip=singing?'Tap Sing inside the green band  ·  '+s.notes+' / '+(s.star+2):
-    close?'Use '+g[2]+' here':g[3]
- const progress=s.route?Math.ceil(s.remaining)+'s':singing||task==='star'?s.star+' / 3':s.gen<4?s.meals+' / 3':s.towers+' / 2'
- panel(g[1],tip,progress,close?g[2]:s.star===3&&!s.ward&&!s.route?'Call':'Face')
- const bearing=atan2(p[0]-px,-(p[1]-pz))+facing
- $('bearing').style.transform='rotate('+(bearing-PI/2)+'rad)'
- put('meters',Math.round(d)+' m')
+ show('pulse',singing)
+ if(g){
+   const p=g[0],d=dist(s.pos,p)
+   guide.position.set(p[0],max(s.tide*3,ground(...p))+2.28+sin(elapsed*2.9)*.15,p[1])
+   guide.rotation.y=elapsed*1.3
+   if(singing)$('pulse').firstElementChild.style.left=(song*99)+'%'
+   panel(...prompt(s,g,close,onTouch()),close?g[2]:'Follow')
+   const bearing=atan2(p[0]-px,-(p[1]-pz))+facing
+   $('bearing').style.transform='rotate('+(bearing-PI/2)+'rad)'
+   put('meters',Math.round(d)+' m')
+ }else panel('Story complete','Explore freely. Open Map for optional adventures.',completed(s).length+' / 4','Map')
+ show('lantern',s.star===3);show('area',s.star!==3)
+ $('lantern').disabled=s.ward>0
+ put('lantern',s.ward>0?'Lantern · '+Math.ceil(s.ward)+'s':onTouch()?'Lantern call':'R · Lantern call')
  put('area',px>34?'Dawn Spires':px<-34?'Moonwood':pz<-25?'Starfall':pz>29?'The village':'Silt Basin')
  $('health').firstElementChild.style.width=s.hp+'%';$('breath').firstElementChild.style.width=s.breath+'%'
  put('gen','Gen '+s.gen+'  ·  '+s.kills+' kills')
- put('kb','WASD  Move     Drag  Look     Shift  Sprint     E  '+(close?g[2]:'Interact')+'     F  Bite     M  Map     P  Pause')
+ put('kb','WASD  Move    Drag  Look    Shift  Sprint    '+(g?close?'E  '+g[2]:'↑  Follow':'Free roam')+'    F  Bite    M  Map    H  Help')
  if((saveIn-=dt)<=0)save()
 }
 function aimCamera(){
@@ -405,7 +445,7 @@ function aimCamera(){
  const back=new V(sin(facing)*cos(tilt),sin(tilt),cos(facing)*cos(tilt))
  let arm=zoom*(camera.aspect<1?1.18:1)
  for(let d=1.1;d<arm;d+=.32){
-   const q=center.clone().addScaledVector(back,d),[a,b]=island.resolve(q.x,q.z)
+   const q=center.clone().addScaledVector(back,d),[a,b]=next([q.x,q.z],0,0,Infinity)
    if(ground(q.x,q.z)>q.y-.25||hypot(q.x-a,q.z-b)>.015){
       arm=max(1.65,d-.35);break
    }
@@ -434,14 +474,16 @@ function heroShot(dt){
 function mini(dt,input){
  const out=run.step(dt,input)
  panel(out.title,out.hint,out.progress,out.action)
- put('kb','WASD  Steer       Space  '+out.action+'       P  Pause')
+ show('primary',!out.returning)
+ put('kb',out.returning?'Returning to shore…':'WASD  Steer       Space  '+out.action+'       P  Pause')
  if(out.done){
    const id=mode;chime([392,523,659,784])
-   if(id==='cell'){s=fresh();s.rank.fins=out.gifts>0?1:0;shore();notify('Welcome to shore! Find a golden fruit for Pip.')}
+   if(id==='cell'){s=fresh();s.rank.fins=out.gifts>0?1:0;shore();notify('Welcome to shore! Feed Pip or try an adventure in Map.')}
    else if(id==='orbit'){s.charted=true;shore();challenge()}
    else{
-      const name=traits[gates[id].reward][0],newTrait=award(s,id,Number(out.progress.match(/(\d) seeds/)?.[1])||0)
-      shore();notify(newTrait?'Evolved  ·  '+name:gates[id].name+' complete')
+      const first=award(s,id,out.seeds||0)
+      shore()
+      if(!page)afterAdventure(id,first)
    }
  }
 }
@@ -458,13 +500,7 @@ function frame(ms){
    else if(mode==='shore')coastal(dt,input)
    else mini(dt,input)
    if(mode==='shore'||mode==='title'){
-     shells.forEach((a,i)=>{
-       const ang=i*1.65+elapsed*.09,x=sin(ang)*(21+i),z=cos(ang)*(21+i)
-       const at=island.resolve(x,z)
-       a.root.visible=mode==='shore' && dist(at,s.pos)>3.65 && hypot(x-camera.position.x,z-camera.position.z)>2.85
-       if(!a.root.visible)return
-       place(a,at);a.root.rotation.y=ang+PI*.5;a.update(dt,'walk',{},elapsed)
-     })
+     updateHerd(dt,elapsed,mode,s,camera,partner,pip)
      renderer.render(scene,camera)
    }else if(field)renderer.render(field,camera)
  }
@@ -480,7 +516,7 @@ function bind(){
    if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','Enter'].includes(k)&&!page&&mode!=='title')e.preventDefault()
    if(k==='F2'){e.preventDefault();if(!page)settings();else if(page==='settings')dismiss();return}
    if(k==='Escape'||k==='KeyP'){
-     if(page){if(!['evolve','lost'].includes(page))dismiss()}
+     if(page){if(!['evolve','lost','win'].includes(page))dismiss()}
      else pause()
      return
    }
@@ -509,7 +545,7 @@ function bind(){
    if(b){
      if(b.dataset.bind){
         b.setPointerCapture(e.pointerId)
-        if(b.id==='primary'&&mode==='shore'&&b.textContent==='Face')down.follow=true
+        if(b.id==='primary'&&mode==='shore'&&b.textContent==='Follow')down.follow=true
         push(b.dataset.bind)
      }
      return
@@ -554,6 +590,7 @@ async function start(){
  await loadAnimals()
  hero=animal();partner=animal();pip=animal()
  beasts=dens.map(()=>animal('hunter'));shells=Array.from({length:3},()=>animal('shell'))
+ updateHerd=createHerd(shells,island,place,dist)
  for(const a of [hero,pip,partner,...beasts,...shells]){scene.add(a.root);shadow(a,1.04)}
  guide=new T.Mesh(new T.OctahedronGeometry(.3),new T.MeshBasicMaterial({color:0xffdb69}))
  scene.add(guide)

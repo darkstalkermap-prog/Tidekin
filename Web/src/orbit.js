@@ -233,7 +233,9 @@ export function orbit(canvas) {
     const response=1-exp(-dt*4.31)
     camera.x=mix(camera.x,ship.x+(p.x-ship.x)*pan,response)
     camera.y=mix(camera.y,ship.y+(p.y-ship.y)*pan,response)
-    if(d<=91&&buffer>0){
+    // A press just outside the ring and a button held throughout the
+    // approach both arm the scanner. Only uncharted worlds are targets.
+    if(d<=91&&(buffer>0||input.held)){
       buffer=0;scan=scanSpan
       ship.vx=ship.vy=0
     }
@@ -467,8 +469,10 @@ export function orbit(canvas) {
     const title=landing?'Return to Orra':scan?p.name:'Planetary survey'
     const hint=landing?(landing<1.71?planets[last].news:'Survey complete \u00b7 returning to the coast')
       :scan?'Reading '+p.name+' \u00b7 '+p.type.toLowerCase()
-      :ready?'Scan '+p.name+' \u00b7 '+p.type.toLowerCase()
-      :report?planets[last].news:'Fly toward '+p.name+' and scan inside the ring'
+      :ready?'In range \u00b7 scan '+p.name+' now'
+      :report?planets[last].news
+      :input.held?'Scan armed \u00b7 fly into the ring around '+p.name
+      :'Fly to '+p.name+' \u00b7 tap or hold Scan inside the ring'
     return {
       title,hint,progress:known.size+' / 4',action:'Scan',done,ready,
       aim:scan||landing?[0,0]:[(p.x-ship.x)*scale,(p.y-ship.y)*scale]

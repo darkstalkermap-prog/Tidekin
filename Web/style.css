@@ -66,3 +66,48 @@
   #beginnings>button{padding:6px 12px}
 }
 
+
+/* The chart and the player's next action share one view on wider screens. */
+#sheet[data-page=map]{width:min(940px,98%);padding:clamp(18px,3vw,33px)}
+.atlas{display:grid;grid-template-columns:1.04fr 1fr;gap:clamp(20px,3vw,38px)}
+.atlas #chart{max-height:23vh;object-fit:contain}
+#sheet button.sun small,#sheet button.sun span{color:#214a45}
+#body .aside{font-size:14px;margin:8px 0 12px}
+.divider{font-size:17px;color:#f9e4b7;font-weight:620}
+.divider span{float:right;font-size:13px;color:#9ceac8;margin-top:4px}
+#body .earned{display:flex;align-items:center;justify-content:space-between;gap:7px;padding:11px 3px;color:#a0ebd5;border-bottom:1px solid #c3f4ee29}
+#body .earned small,.chapters small{display:block;color:#aad0c8;font-size:13px}
+#body .earned button{width:auto;margin:0;padding:8px 14px;font-size:14px}
+.nextstep{padding:12px 16px;border-radius:12px;background:#183e3d;border-left:3px solid #ffcd78;margin-bottom:14px}
+#body .nextstep p{margin:3px 0 0;font-size:15px}
+.chapters{margin:16px 0;display:grid;gap:10px 16px;grid-template-columns:1fr 1fr;padding:0}
+.chapters li{display:flex;align-items:center;gap:10px;font-size:14px;color:#d7e4df;line-height:1.38}
+.chapters li>b{display:grid;place-items:center;flex:none;width:27px;height:27px;border:1px solid #91d9c980;border-radius:50%}
+.chapters .done>b{background:#81e0ba;color:#0e322c}
+.chapters .current>b{background:#ffcf78;color:#163233}
+.chapters .current{color:#ffdf9f}
+.atlas .chapters{grid-template-columns:1fr;gap:7px}
+.atlas .chapters small{display:inline-block;padding-left:8px}
+#lantern{pointer-events:auto;padding:0 4px;border:0;background:#fed584;color:#122e33;font-size:13px;line-height:1.4;display:block;width:100%}
+#lantern:disabled{color:#d8e5db;background:#193d40}
+#moves #primary{font-size:13px}
+@media(max-width:740px){
+  .atlas{display:block}
+  .atlas #chart{max-height:140px}
+  .divider{margin-top:16px}
+  #body .chapters{grid-template-columns:1fr;gap:6px}
+  #body .chapters small{display:inline-block;padding-left:6px;font-size:12px}
+  #sheet[data-page=map]{padding:16px}
+  #sheet[data-page=map] h2{font-size:32px;margin:6px 0 10px}
+  #lantern{line-height:1.28;font-size:11px}
+}
+@media (min-width:851px) and (min-aspect-ratio:4/5){
+ #kb{font-size:clamp(12px,1.18vw,14px)}
+ #nav{top:132px}
+}
+
+#sheet button.dismiss{float:right;position:sticky;top:0;z-index:1;text-align:center;margin:0 0 0 8px;width:40px;height:40px;padding:0;border-radius:50%;font:24px/1 system-ui}
+#sheet[data-page=help]{width:min(680px,98%);padding:clamp(18px,3vw,30px)}
+#sheet[data-page=help] p{line-height:1.4;margin:8px 0 12px}
+#sheet[data-page=help] .nextstep p{margin:4px 0 0}
+@media(max-width:440px){.atlas #chart{max-height:162px}}
