@@ -188,7 +188,7 @@ function earth() {
   return g
 }
 
-function atmosphere(group,clock,flood) {
+function atmosphere(group,clock,flood,night) {
   // Height and wind fields share a single filtered texture. Sampling the
   // actual bed gives the rising water a foam edge around every new inlet.
   const dim=256, data=new Uint8Array(dim*dim*4)
@@ -203,10 +203,10 @@ function atmosphere(group,clock,flood) {
   atlas.wrapS=atlas.wrapT=THREE.RepeatWrapping
   atlas.minFilter=atlas.magFilter=THREE.LinearFilter
   atlas.needsUpdate=true
-  const uniforms={field:{value:atlas},clock,flood}
+  const uniforms={field:{value:atlas},clock,flood,night}
   const shared=`
     uniform sampler2D field;
-    uniform float clock, flood;
+    uniform float clock, flood, night;
     const vec3 sun = vec3(-.375,.327,-.867);
     float n(vec2 p){return texture2D(field,p/256.).g;}
     vec3 skyColor(vec3 d){
@@ -287,6 +287,12 @@ function atmosphere(group,clock,flood) {
         float crest=smoothstep(.55,.77,swell+grain.x)*.19;
         tone=mix(tone,vec3(.84,1.,.95),min(.89,shore*.75+crest));
         tone=mix(tone,vec3(.69,.86,.89),smoothstep(45.,137.,dist));
+        if(night>0.){
+          vec3 indigo=mix(vec3(.018,.082,.175),vec3(.032,.026,.135),smoothstep(.15,3.2,depth));
+          indigo+=vec3(.084,.68,.88)*(shore*.72+crest+.14*(1.-smoothstep(.05,.19,lace)));
+          indigo+=vec3(.42,.83,1.)*pow(glint,102.)*.72;
+          tone=mix(tone,indigo,night);
+        }
         gl_FragColor=vec4(tone,mix(.59,.99,smoothstep(.03,.76,depth)));
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -306,8 +312,8 @@ export function world(scene) {
     seed=(Math.imul(seed,1664525)+1013904223)>>>0
     return lerp(a,b,seed/4294967296)
   }
-  const clock={value:0},flood={value:0}
-  atmosphere(group,clock,flood)
+  const clock={value:0},flood={value:0},night={value:0}
+  atmosphere(group,clock,flood,night)
   const matte=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide})
   const light=new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide})
   const rock=new Carve(), tree=new Carve(), petals=new Carve(), gilt=new Carve(), far=new Carve()
@@ -694,7 +700,8 @@ export function world(scene) {
   sprite.needsUpdate=true
   const motes=new THREE.Points(specks,new THREE.PointsMaterial({map:sprite,size:.13,color:0xffe293,transparent:true,opacity:.88,depthWrite:false}))
   group.add(motes)
-  function update(t,tide=0) {
+  function update(t,tide=0,moonlit=false) {
+    night.value=moonlit?1:0
     clock.value=t
     flood.value=3*clamp(tide)
     flock.rotation.y=t*.083

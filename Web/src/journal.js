@@ -13,7 +13,7 @@ export function chapters(s){
 export function journey(s,fruit){
  const g=goal(s,fruit,'')
  if(!g)return 'You saved Pip. Explore freely or view the ending.'
- if(s.gen<4)return 'Generation '+s.gen+' of 4 · '+s.meals+' / 3 fruit. A new adventure also earns a generation.'
+ if(s.gen<4)return 'Generation '+s.gen+' of 4 · '+s.meals+' / 3 fruit. Defeat a hunter or finish a new adventure to evolve now.'
  return g[3]
 }
 export function guideText(s,mode,fruit){
@@ -29,9 +29,10 @@ export function guideText(s,mode,fruit){
  const heading=mode==='title'?(s.won?'Your family is safe':'Get Pip to high ground'):focus==='shore'?'Your next step':focus==='cell'?'Begin as a cell':focus==='orbit'?'Orbital survey':adventureName(focus)
  return '<div class="nextstep"><strong>'+heading+'</strong><p>'+(tip[focus]||(mode==='title'&&s.gen===1&&!s.meals&&!s.trips.length?'Start as a cell or go straight to shore. The flood waits until you choose an escape route.':journey(s,fruit)))+'</p></div>'+
   chapters(s)+
+  '<p><strong>Wild Rush.</strong> Choose this at the title for a separate 75-second challenge. Grab 12 pearls and race to the green beacon. Your family save stays safe.</p>'+
   '<p><strong>Move</strong> with WASD or the left stick. Drag to look. Hold ↑ or the gold Follow button on shore. Press E or tap the gold action when you arrive.</p>'+
-  '<p><strong>Grow.</strong> Feed Pip three times or complete a new adventure on the Map. Choose a trait. After three choices, generation four can build.</p>'+
-  '<p><strong>Defend Pip.</strong> Use Bite (F or left click) and Brace (B or right click). Brace just before a lunge to counter. Shellbacks are harmless.</p>'+
+  '<p><strong>Grow.</strong> Feed Pip three times, defeat a hunter or finish a new adventure on the Map. Choose a trait and press Evolve. Generation four can build.</p>'+
+  '<p><strong>Defend Pip.</strong> Use Bite (F or left click). Brace (B or right click) just before a lunge to counter. Use Space or tap Run to dash through a hunter or a wave.</p>'+
   '<p><strong>Finish.</strong> Gather and deliver reeds twice, then launch at the village. Scan four worlds, choose one ridge and call Pip at the top. You only need one rescue to finish.</p>'+
   button('back','Got it','',true)
 }

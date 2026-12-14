@@ -2,14 +2,35 @@
 
 Lead Pip and your family to high ground before the flood. The browser edition is a shorter, standalone campaign with its own island, expeditions and progression. It uses WebGL 2 and supports keyboard, mouse and touch.
 
-## How to finish
+[Play in your browser](https://darkstalkermap-prog.github.io/Tidekin/)
+
+## Wild Rush
+
+Take Pip on a 75-second run. Steering, biting or dashing starts the clock. Run through **three gold pearls** on the beach, **four blue pearls** in the pool and **five pink pearls** on the far bank. Follow the moving chevrons, then race back to the green beacon. The timer freezes during evolution. Your story family is separate.
+
+- Keep a streak going by collecting another pearl, charging through a hunter, countering or riding a wave within five seconds. Each step increases the multiplier up to ×8. An unblocked hit breaks it.
+- The red stripe shows where a hunter will pounce. Step out of it, dash through the hunter or brace just before impact to counter and reset your dash. Dash or brace through turquoise waves.
+- Escape to bank your score with a bonus for remaining time and health. Your best score is saved in this browser. The first win unlocks **King Tide**, a moonlit 45-second run with faster hunters and 3.75 seconds between streak actions.
+
+## Evolution
+
+Select a trait and drag to turn the creature. Use **Hold to compare** to see your current body. Confirm with **Evolve** to keep the change. You can also choose with the number keys and confirm with Enter.
+
+| Trait | What it changes |
+| --- | --- |
+| Spring legs | Longer, higher dashes and faster running |
+| Stone plates | Stronger bites and dash impacts, less damage taken |
+| Tide fins | Faster swimming, healing in water and shorter dash cooldown |
+| Wind sails | Dashing stuns nearby hunters and gives you more time in the story escape |
+
+## How to finish the story
 
 Choose **Begin as a cell** or **Start on shore**. A cell collects three gold clusters in each of three pools. Blue gifts block a sting. On shore the Map shows four story milestones. Hold **↑** or **Follow** to approach the gold diamond, then use **E** or tap the gold action.
 
-1. **Raise four generations.** Each time you feed Pip three gold fruits or finish a new adventure, choose a trait. Make three choices to reach generation four. You can mix these methods, and finishing an adventure preserves any partial meal count.
+1. **Raise four generations.** Feed Pip three gold fruits, defeat a hunter on the main trail or finish a new adventure to earn a trait. Make three choices to reach generation four. You can mix these methods, and finishing an adventure preserves any partial meal count.
 2. **Build two watchtowers.** Gather a bundle of reeds, return to the village and build. Repeat with the second bundle.
 3. **Survey four worlds.** Launch from the village. Steer to each planet and hold or tap **Scan** inside its ring.
-4. **Rescue Pip.** Choose Dawn Spires or Moonwood to start the flood timer. Follow the diamond and use **Call** once Pip catches up. One successful rescue completes the story. Finish at the title or choose free exploration without another flood.
+4. **Rescue Pip.** Choose Dawn Spires or Moonwood to start the flood timer. Dash or brace through the waves to avoid losing two seconds. Follow the diamond and use **Call** once Pip catches up. One successful rescue completes the story. Finish at the title or choose free exploration without another flood.
 
 ## Adventures
 
@@ -31,14 +52,16 @@ Hold the gold action button or Space through a changing expedition prompt. Starf
 | Move or steer | WASD or arrows | Left stick |
 | Look on shore | Drag to turn, wheel to zoom | Drag the view |
 | Face or follow the goal | Q to face, hold ↑ to follow | Tap Follow to turn or hold to move |
-| Interact or use the current ability | E, Space or Enter | Gold button |
+| Use a story action | E or Enter | Gold button |
+| Dash | Space on shore or in Wild Rush | Tap Run on shore or Dash in Wild Rush |
+| Cell, orbit or expedition action | Space, E or Enter | Gold button |
 | Sprint | Hold Shift | Hold Run |
 | Bite | F or left click | Bite |
 | Brace | Hold B or right click | Hold Brace |
 | Lantern call | R | Lantern call above the health bar |
 | Map, help, pause | M, H, P or Escape | Map, ?, pause icon |
 
-Brace just before a lunge to counter. Release Run and Brace to recover breath.
+In Wild Rush use WASD, the arrows or the stick to steer manually. In the story, ↑ follows your objective. Release Run and Brace to recover breath. Settings has separate music and sound switches.
 
 ## Saves
 

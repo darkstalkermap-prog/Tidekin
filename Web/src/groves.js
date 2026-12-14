@@ -448,6 +448,6 @@ export function groves(scene,ground) {
   }
   update(0)
   lastTime=undefined
-  return {update,fruit}
+  return {update,fruit,group}
 }
 

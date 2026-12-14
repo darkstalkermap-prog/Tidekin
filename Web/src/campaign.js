@@ -50,7 +50,7 @@ export function lesson(s){
   return completed(s).find(id=>!s.taught?.includes(id))||''
 }
 export function ready(s){
-  return s.gen<4&&(s.meals>=3||!!lesson(s))
+  return s.gen<4&&(s.meals>=3||s.huntMedal===true||!!lesson(s))
 }
 export function goal(s,fruit,task=s.track){
   if(s.route)return [ridges[s.route],ridgeName(s.route),'Call','Reach high ground and call Pip before time runs out.']
@@ -67,17 +67,18 @@ export function storyStep(s){
 }
 export function startEscape(s,id){
   if(storyStep(s)!==3||!Object.hasOwn(ridges,id)||s.route)return false
-  s.route=id;s.remaining=deadline(s);s.tide=0;s.track=''
+  s.route=id;s.remaining=deadline(s);s.safeWave=-1;s.crest=0;s.tide=0;s.track=''
   return true
 }
 export function advance(s,k){
   if(!Object.hasOwn(traits,k)||!ready(s)||s.rank[k]>=3)return false
   const id=lesson(s)
-  if(s.meals>=3)s.meals=0
+  if(s.huntMedal)s.huntMedal=false
+  else if(s.meals>=3)s.meals=0
   else s.taught=[...(s.taught||[]),id]
   s.rank[k]++;s.gen++;s.breath=s.hp=100
   if(s.gen===4)s.meals=0
-  s.hunters.forEach((h,i)=>{if(h.hp<=0 && dist(s.pos,dens[i])>6)Object.assign(h,{hp:100,pos:[...dens[i]],attack:0,cool:2})})
+  if(!s.rush)s.hunters.forEach((h,i)=>{if(h.hp<=0 && dist(s.pos,dens[i])>6)Object.assign(h,{hp:100,pos:[...dens[i]],attack:0,cool:2,stun:0,lunge:0,alert:0,death:0})})
   return true
 }
 export function award(s,id,seeds=0){
