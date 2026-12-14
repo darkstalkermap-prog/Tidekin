@@ -44,17 +44,22 @@ function chime(notes,amp=.045,span=.3){
 }
 const button=(id,t,tip='',strong=false)=>'<button data-go="'+id+'" class="'+(strong?'sun':'')+'">'+t+(tip?'<small>'+tip+'</small>':'')+'</button>'
 function resetInput(){down={};press={};pointer=stick=null;joy=[0,0];$('stick').firstElementChild.style.transform=''}
-function modal(id,title,content){
-  page=id;resetInput();show('modal',true)
-  $('body').innerHTML='<div class="section">Tidekin &nbsp; / &nbsp; '+(mode==='title'?'THE LONG TIDE':'GENERATION '+s.gen)+'</div><h2>'+title+'</h2>'+content
-  $('sheet').scrollTop=0
+function lockMenus(open){
+ for(const id of ['splash','toolbar','hud'])$(id).inert=open
 }
-function dismiss(){page='';show('modal',false);resetInput()}
+function modal(id,title,content){
+  lockMenus(true)
+  page=id;resetInput();show('modal',true)
+  $('body').innerHTML='<div class="section">Tidekin &nbsp; / &nbsp; '+(mode==='title'?'THE LONG TIDE':'GENERATION '+s.gen)+'</div><h2 id="dialog-heading">'+title+'</h2>'+content
+  $('sheet').scrollTop=0
+  $('sheet').focus({preventScroll:true})
+}
+function dismiss(){lockMenus(false);page='';show('modal',false);resetInput()}
 function info(){
  modal('help','How to play',
  '<p><strong>Your goal</strong> is to get Pip to high ground before the Long Tide. The flood starts only when you choose an escape route.</p>'+
  '<p><strong>Swim.</strong> Collect three gold clusters in each pool. Burst past pink predators. Blue gifts protect you.</p>'+
- '<p><strong>On shore.</strong> Use WASD or the stick. Drag to look. Q faces your goal. Hold ↑ to follow the compass. E or the gold button feeds Pip and interacts. Three meals let you pass on a trait.</p>'+
+ '<p><strong>On shore.</strong> Use WASD or the stick. Drag to look. Q faces your goal. Hold ↑ or hold Face to follow the compass. E or the gold button feeds Pip and interacts. Three meals let you pass on a trait.</p>'+
  '<p><strong>Defend.</strong> Bite with left click or F. Hold right click just before a lunge to counter. Stop sprinting to recover breath. A hunter at zero health stays gone for this generation.</p>'+
  '<p><strong>Explore.</strong> M opens the map. Excursions grant permanent traits. Build two towers and scan four worlds to unlock the escape.</p>'+
  button('back','Got it','',true))
@@ -235,7 +240,7 @@ function invoke(g,close){
  const [p,name,act]=g
  if(!close){
    if(s.star===3&&!s.ward&&!s.route){call();return}
-   aim();notify('Follow the compass or hold ↑ to approach.',1.6);return
+   aim();notify('Hold ↑ or hold Face to follow the compass.',1.6);return
  }
  animTime=.75;anim='feed'
  if(act==='Feed'){
@@ -341,7 +346,9 @@ function coastal(dt,input){
  }
  let g=scan(),p=g[0],d=dist(s.pos,p)
  let x=input.x,y=input.y
- if(down.ArrowUp&&!down.KeyW){aim();x=0;y=d<1.5?0:1}
+ if((down.ArrowUp||down.follow)&&!down.KeyW){
+    aim();x=0;y=dist(s.pos,goal(s,garden.fruit,task)[0])<1.5?0:1
+ }
  const mov=min(1,hypot(x,y)),swim=ground(...s.pos)<s.tide*3-.31
  const fast=mov>.05&&input.speed&&s.breath>1&&!input.guard
  s.breath=limit(s.breath+dt*(fast?(-13+s.rank.legs+(s.rank.star>1?3:0)):input.guard?-4:14),0,100)
@@ -469,6 +476,7 @@ function bind(){
  window.addEventListener('keydown',e=>{
    if(e.metaKey||e.ctrlKey||e.altKey||e.repeat)return
    const k=e.code
+   if(e.target.closest?.('button[data-go]')&&['Space','Enter'].includes(k))return
    if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','Enter'].includes(k)&&!page&&mode!=='title')e.preventDefault()
    if(k==='F2'){e.preventDefault();if(!page)settings();else if(page==='settings')dismiss();return}
    if(k==='Escape'||k==='KeyP'){
@@ -493,12 +501,19 @@ function bind(){
  window.addEventListener('pagehide',save)
  document.addEventListener('fullscreenchange',()=>{resize();if(page==='settings')settings()})
  document.addEventListener('contextmenu',e=>e.preventDefault())
- document.addEventListener('click',e=>{const b=e.target.closest('button[data-go]');if(b){b.blur();command(b.dataset.go)}})
+ document.addEventListener('click',e=>{const b=e.target.closest('button[data-go]');if(b&&(!page||b.closest('#sheet'))){b.blur();command(b.dataset.go)}})
  document.addEventListener('pointerdown',e=>{
    unlock()
    if(page||mode==='title')return
    const b=e.target.closest('button')
-   if(b){if(b.dataset.bind){b.setPointerCapture(e.pointerId);push(b.dataset.bind)}return}
+   if(b){
+     if(b.dataset.bind){
+        b.setPointerCapture(e.pointerId)
+        if(b.id==='primary'&&mode==='shore'&&b.textContent==='Face')down.follow=true
+        push(b.dataset.bind)
+     }
+     return
+   }
    if(e.target.closest('#stick')){stick=e.pointerId;$('stick').setPointerCapture(stick);drive(e);return}
    if(e.button===2){push('guard');return}
    pointer={x:e.clientX,y:e.clientY,id:e.pointerId,d:0}
@@ -521,6 +536,7 @@ function bind(){
  function release(e){
    const b=e.target.closest('button')
    if(b?.dataset.bind)down[b.dataset.bind]=false
+   if(b?.id==='primary')down.follow=false
    if(e.button===2)down.guard=false
    if(stick===e.pointerId){stick=null;joy=[0,0];$('stick').firstElementChild.style.transform=''}
    if(pointer?.id===e.pointerId){if(pointer.d<8&&e.type==='pointerup')press[mode==='shore'?'bite':'act']=true;pointer=null}
