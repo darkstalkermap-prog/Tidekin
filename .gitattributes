@@ -1,0 +1,12 @@
+* text=auto
+*.cpp text eol=lf
+*.h text eol=lf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+*.uasset binary
+*.blend binary
+*.fbx binary
+*.glb binary
+*.png binary
+*.wav binary
+*.mp4 binary
