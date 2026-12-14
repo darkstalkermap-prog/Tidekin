@@ -5,7 +5,7 @@ import {cell} from './cell.js'
 import {orbit} from './orbit.js'
 import {groves} from './groves.js'
 import {trip} from './trips.js'
-import {gates,village,ridges,limit,dist,dens,fresh,valid,goal,advance,award,risingTide,land,branches,ready,adventureName,ridgeName,startEscape} from './campaign.js'
+import {gates,village,ridges,limit,dist,dens,fresh,goal,advance,award,risingTide,land,branches,ready,adventureName,ridgeName,startEscape} from './campaign.js'
 import {button,chapters,guideText,journey,adventureList,prompt} from './journal.js'
 import {createHerd} from './herd.js'
 import {motion,travel,bound,stepMotion,meal,share,crossing} from './movement.js'
@@ -15,16 +15,18 @@ import {createScore} from './score.js'
 import {encounter,restorePopulation,siblingRank} from './selection.js'
 import {fieldNotes,branchCard,branchTitle,seasonText,seasonNow} from './lineage.js'
 import {createPreview} from './preview.js'
+import {saveStore,autoKey} from './saves.js'
+import {saveMenu} from './saveMenu.js'
 
 const $=id=>document.getElementById(id), all=q=>document.querySelectorAll(q)
 const {sin,cos,atan2,hypot,PI,min,max}=Math, V=T.Vector3
 const put=(id,text)=>{if($(id).textContent!==text)$(id).textContent=text}
 const show=(id,on)=>{$(id).hidden=!on}
-const key='tidekin.coast.v1', config='tidekin.settings'
+const store=saveStore(),config='tidekin.settings'
 function read(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}}
 function write(k,data){try{localStorage.setItem(k,JSON.stringify(data));return true}catch{return false}}
 const opt={sound:true,music:true,guidance:0,quality:1,reverse:false,sensitivity:1,...read(config)}
-let s=fresh(),saved=read(key),mode='title',page='',elapsed=0,saveIn=0,noticeTime=0,run=null,field=null
+let s=fresh(),saved=store.current(),mode='title',page='',elapsed=0,saveIn=0,noticeTime=0,run=null,field=null
 let renderer,camera,island,garden,scene,hero,partner,pip,beasts,shells,updateHerd
 let facing=0,tilt=.31,zoom=5,anim='',animTime=0,warden=0,feeding=null,orient=0,gather=0,watch=0,sharing=0,stepDelay=0
 let lookout=0,lamps,action=motion(),nearHunter=false,effects,score,preview,chosen='',comparing=false
@@ -37,12 +39,23 @@ function audio(){
 let ctx,backPage='',down={},press={},pointer=null,stick=null,joy=[0,0],last=0,lastRun=-Infinity
 const turn=(a,b,u)=>a+atan2(sin(b-a),cos(b-a))*u
 function notify(msg,time=3.5){put('notice',msg);noticeTime=time}
-function save(){
-  if(mode!=='shore'||s.hp<=0)return
-  saved=JSON.parse(JSON.stringify(s))
-  if(!write(key,saved)) notify('Storage unavailable. Keep this tab open to continue.')
-  saveIn=5
+function capture(){
+ const view=mode==='shore'?{facing,tilt,zoom,warden,watch,gather,pip:pipPosition(),
+   partner:[partner.root.position.x,partner.root.position.z],meal:feeding?.i,ate:feeding?.elapsed}:null
+ return {state:s,mode,view,progress:run?.snapshot()??null}
 }
+function save(){
+ if(mode==='title'||s.hp<=0||page.startsWith('save'))return
+ saveIn=5
+ try{
+   saved=store.autosave(capture())
+   if(saved.temporary)notify('Storage unavailable. Keep this tab open to continue.')
+ }catch(error){notify(error.message)}
+}
+const saves=saveMenu({store,modal,playing:()=>mode!=='title',capture,load:loadGame,refresh:refreshTitle,
+ exit(){dismiss();if(mode!=='title')pause()},
+ quit(){toTitle(false)}
+})
 function unlock(){
   if(!ctx && window.AudioContext){ctx=new AudioContext();score=createScore(ctx);audio()}
   if(ctx?.state==='suspended')ctx.resume()
@@ -56,7 +69,7 @@ function lockMenus(open){
 function modal(id,title,content){
   lockMenus(true)
   page=id;resetInput();show('modal',true);$('sheet').dataset.page=id
-  const exit=id==='help'?'back':id==='map'?'close':id==='lineage'?'map':''
+  const exit=id==='saves'?'save-back':id.startsWith('save')?'saves':id==='help'?'back':id==='map'?'close':id==='lineage'?'map':''
   const x=exit?'<button class="dismiss" aria-label="Close" data-go="'+exit+'">×</button>':''
   $('body').innerHTML=x+'<div class="section">Tidekin &nbsp; / &nbsp; '+(mode==='title'?'THE LONG TIDE':id==='evolve'?'NATURAL SELECTION':'GENERATION '+s.gen)+'</div><h2 id="dialog-heading">'+title+'</h2>'+content
   $('sheet').scrollTop=0
@@ -69,7 +82,7 @@ function dismiss(){
 }
 function info(){
  backPage=page
- modal('help','How to play',guideText(mode==='title'&&valid(saved)?saved:s,mode,garden.fruit))
+ modal('help','How to play',guideText(mode==='title'&&saved?.state?saved.state:s,mode,garden.fruit))
 }
 function settings(){
  if(page!=='settings')backPage=page
@@ -81,12 +94,12 @@ function settings(){
  button('quality','Graphics <span>'+['Low','Balanced','High'][opt.quality]+'</span>')+
  button('reverse','Invert vertical look <span>'+(opt.reverse?'On':'Off')+'</span>')+
  button('sense','Look sensitivity <span>'+Math.round(opt.sensitivity*100)+'%</span>')+
- '<p>Autosaves on shore in this browser. Each device has a separate family.</p>'+button('back','Done','',true))
+ '<p>Open Saved games from the title or pause menu to keep a named copy. Progress stays in this browser.</p>'+button('back','Done','',true))
 }
 function pause(){
  if(mode==='title'||page)return
  save()
- modal('pause','Game paused',(mode==='shore'?'<p>'+journey(s,garden.fruit)+'</p>':'')+button('close','Resume','',true)+
+ modal('pause','Game paused',(mode==='shore'?'<p>'+journey(s,garden.fruit)+'</p>':'')+button('close','Resume','',true)+button('saves','Saved games <span>›</span>','Save, load or delete a game')+
  (mode==='shore'?(s.route?button('rest','Return to the pond'):button('map','Map & adventures')):(mode!=='cell'?button('leave','Return to shore') :''))+
  button('help','How to play')+button('settings','Settings')+button('title','Return to title'))
 }
@@ -194,15 +207,17 @@ function switchMode(next){
  $('moves').classList.toggle('single',!coast)
  for(const b of all('#moves button:not(#primary)'))b.hidden=!coast
  show('primary',true);notify('',0);animTime=0
- if(next==='title'){
-   const resume=document.querySelector('[data-go="continue"]')
-   resume.hidden=!valid(saved)
-   resume.textContent=saved?.won&&!saved.track?'View completed story':'Continue family'
-   document.querySelector('[data-go="shore"]').classList.toggle('sun',resume.hidden)
- }
+ if(next==='title')refreshTitle(store.current())
 }
-function shore(reset=true){
- restorePopulation(s)
+function refreshTitle(entry){
+ saved=entry
+ const resume=document.querySelector('[data-go="continue"]')
+ resume.hidden=!saved?.state
+ resume.textContent=saved?.mode==='shore'&&saved.state.won&&!saved.state.track?'View completed story':
+   saved?.mode==='cell'?'Continue as a cell':saved?.mode&&saved.mode!=='shore'?'Continue adventure':'Continue family'
+ document.querySelector('[data-go="shore"]').classList.toggle('sun',resume.hidden)
+}
+function clearRun(){
  if(run&&field){
    scene.add(hero.root)
    const disposed=new Set()
@@ -211,40 +226,73 @@ function shore(reset=true){
    })
  }
  run=field=null
+}
+function shore(view){
+ restorePopulation(s)
+ clearRun()
  switchMode('shore')
- if(reset){facing=s.heading-PI;tilt=.32;zoom=5.35}
+ facing=s.heading-PI;tilt=.32;zoom=5.35
+ if(view){
+   facing=view.facing;tilt=view.tilt;zoom=view.zoom;warden=view.warden
+   watch=view.watch;gather=view.gather
+   if(Number.isInteger(view.meal)){
+     const snack=meal(s,garden.fruit)
+     if(snack&&snack.i===view.meal)feeding={...snack,elapsed:view.ate}
+   }
+ }
  hero.root.rotation.set(0,s.heading,0)
  const [x,z]=s.pos
- place(hero,s.pos);partner.root.rotation.y=pip.root.rotation.y=s.heading;place(partner,island.resolve(x-1.8,z+1.9));place(pip,island.resolve(x+1.6,z+2))
+ place(hero,s.pos);partner.root.rotation.y=pip.root.rotation.y=s.heading;place(partner,view?.partner??island.resolve(x-1.8,z+1.9));place(pip,view?.pip??island.resolve(x+1.6,z+2))
  partner.root.visible=pip.root.visible=true
  save()
  if(ready(s))evolve()
 }
-function begin(id){
- if(id==='continue'){
-   if(!valid(saved))return
-   s=JSON.parse(JSON.stringify(saved))
-   if(s.won){s.route='';s.tide=0}
-   warden=0
-   if(s.star===3||s.route)s.track=''
-   shore()
-   if(s.won&&!s.track)ending()
-   else if(!page&&opt.guidance!==2&&goal(s,garden.fruit))aim()
+function toTitle(persist=true){
+ if(persist)save()
+ clearRun()
+ s=fresh();switchMode('title')
+}
+function loadGame(entry){
+ if(!entry?.state)return
+ clearRun()
+ s=JSON.parse(JSON.stringify(entry.state))
+ if(s.won){s.route='';s.tide=0}
+ if(s.star===3||s.route)s.track=''
+ warden=0
+ if(entry.mode!=='shore'){
+   restorePopulation(s)
+   expedition(entry.mode,entry.progress)
    return
  }
- if(valid(saved)&&page!=='replace'){
-    modal('replace','Start a new family?', '<p>This replaces the family saved in this browser when you reach shore.</p>'+button('new-'+id,'Start again')+button('close','Keep my family','',true));return
+ shore(entry.view)
+ if(s.won&&!s.track)ending()
+ else if(!entry.view&&!page&&opt.guidance!==2&&goal(s,garden.fruit))aim()
+}
+function begin(id){
+ if(id==='continue'){loadGame(store.current());return}
+ if(saved&&page!=='replace'){
+   modal('replace','Start a new family?',
+     '<p>Starting over replaces your autosave. Named saves stay safe.</p>'+
+     button('saves','Saved games','Keep a copy of your autosave first.')+
+     button('new-'+id,'Replace autosave')+button('close','Cancel','',true))
+   return
  }
  s=fresh();warden=0
- if(id==='cell'){switchMode(id);run=cell($('micro'))}
+ if(id==='cell')expedition(id)
  else shore()
 }
-function expedition(id){
- s.track='';save();switchMode(id)
- if(id==='orbit'){run=orbit($('micro'));return}
- field=new T.Scene();field.background=new T.Color(0x87d6e6);lighting(field)
- hero.root.scale.setScalar(1)
- run=trip(id,field,camera,hero)
+function expedition(id,progress){
+ s.track=''
+ clearRun()
+ switchMode(id)
+ if(id==='cell')run=cell($('micro'),progress)
+ else if(id==='orbit')run=orbit($('micro'),progress)
+ else{
+   field=new T.Scene();field.background=new T.Color(0x87d6e6);lighting(field)
+   hero.root.scale.setScalar(1)
+   run=trip(id,field,camera,hero,progress)
+ }
+ save()
 }
 async function fullscreen(){
  try{
@@ -256,6 +304,7 @@ async function fullscreen(){
 function command(k){
  unlock()
  if(k==='full'){fullscreen();return}
+ if((k==='saves'||page.startsWith('save'))&&saves.command(k))return
  if(k.startsWith('pick-')&&page==='evolve')pick(k.slice(5))
  else if(['cell','shore','continue'].includes(k))begin(k)
  else if(k.startsWith('new-'))begin(k.slice(4))
@@ -266,7 +315,7 @@ function command(k){
  else if(k==='close')dismiss()
  else if(k==='map')map()
  else if(k==='lineage')journal()
- else if(k==='title'){save();if(run&&mode!=='cell')shore();run=null;s=fresh();switchMode('title')}
+ else if(k==='title')toTitle()
  else if(k==='leave')shore()
  else if(k==='main'||k==='star'||k==='roam'){
    s.track=k==='star'&&s.star<3?'star':'';dismiss();aim();save()
@@ -631,7 +680,7 @@ function mini(dt,input){
       shore()
       if(!page)afterAdventure(id,first)
    }
- }
+ }else if((saveIn-=dt)<=0)save()
 }
 function frame(ms){
  const dt=min(.075,(ms-last)*.001)||.016;last=ms
@@ -676,11 +725,18 @@ function bind(){
  window.addEventListener('keydown',e=>{
    if(e.metaKey||e.ctrlKey||e.altKey||e.repeat)return
    const k=e.code
+   if(e.target.id==='saveName'){
+     if(!e.isComposing&&(e.key==='Enter'||e.key==='Escape')){
+       e.preventDefault();command(e.key==='Enter'?'create-save':'saves')
+     }
+     return
+   }
    if(e.target.closest?.('button[data-go]')&&['Space','Enter'].includes(k))return
    if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','Enter'].includes(k)&&!page&&mode!=='title')e.preventDefault()
    if(k==='F2'){e.preventDefault();if(!page)settings();else if(page==='settings')dismiss();return}
    if(k==='Escape'||k==='KeyP'){
-     if(page==='lineage')map()
+     if(page.startsWith('save'))command(page==='saves'?'save-back':'saves')
+     else if(page==='lineage')map()
      else if(page){if(!['evolve','lost','win'].includes(page))dismiss()}
      else pause()
      return
@@ -696,7 +752,7 @@ function bind(){
    if(page)return
    if(mode==='title'){
      if(k==='Digit1')command('cell');if(k==='Digit2')command('shore')
-     if(k==='Enter'&&valid(saved)&&e.target.tagName!=='BUTTON')command('continue')
+     if(k==='Enter'&&saved?.state&&e.target.tagName!=='BUTTON')command('continue')
      return
    }
    if(k==='KeyM')map()
@@ -708,6 +764,9 @@ function bind(){
  onkeyup=e=>{down[binding(e.code)]=false;if(e.code==='Space'){down.jump=down.act=false}}
  onblur=()=>{resetInput();pause();audio()}
  document.addEventListener('visibilitychange',()=>{if(document.hidden){save();pause()}})
+ window.addEventListener('storage',e=>{
+   if(mode==='title'&&(e.key===autoKey||!e.key))refreshTitle(store.current())
+ })
  window.addEventListener('pagehide',()=>{save();score?.stop()})
  document.addEventListener('fullscreenchange',()=>{resize();if(page==='settings')settings()})
  document.addEventListener('contextmenu',e=>e.preventDefault())

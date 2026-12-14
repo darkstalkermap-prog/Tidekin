@@ -117,14 +117,15 @@ function lens(cam) {
 }
 // A tap acts immediately. A player already holding the shared action button
 // can keep holding when Swim becomes Bloom or Lift becomes Free ray.
-function interaction(seconds) {
-  let elapsed=0
-  return (dt,input,ready)=>{
+function interaction(seconds,elapsed=0) {
+  function act(dt,input,ready){
     elapsed=ready && input.held ? elapsed+dt : 0
     if(!ready || (!input.tap && elapsed<seconds)) return false
     elapsed=0
     return true
   }
+  act.elapsed=()=>elapsed
+  return act
 }
 
 function returning(title,hint,done) {
@@ -158,16 +159,17 @@ function signal(scene, paint, color) {
       v(.035, .052, .035), 0, a)
   }
   b.flush()
-  let age = 2
+  let age = 2, base=0
   g.visible = false
   return {
-    start(p) { age = 0; g.position.copy(p); g.visible = true },
+    elapsed(){return g.visible?age:null},
+    start(p,elapsed=0) { age = 0; base=p.y; g.position.copy(p); g.visible = true; this.update(elapsed) },
     update(dt) {
       if (!g.visible) return
       age += dt
       g.scale.setScalar(.56 + ease(age / .8) * 1.85)
-      g.position.y += dt * 1.45
-      g.rotation.y += dt
+      g.position.y = base + age * 1.45
+      g.rotation.y = age
       g.visible = age < .89
     }
   }
@@ -240,9 +242,7 @@ function reefFlower(scene, paint, p, index) {
   stem.flush()
   wings.flush()
   glow.flush()
-  let growth=0
-  return (t,dt,bloomed,active) => {
-    growth += (+bloomed-growth)*settle(4,dt)
+  return (t,growth,bloomed,active) => {
     const size = (bloomed ? 1 : active ? .85 : .63) + growth*.37
     bell.rotation.y = t*.27
     bell.scale.set(size,.95+.12*sin(2*t+index),size)
@@ -251,12 +251,13 @@ function reefFlower(scene, paint, p, index) {
   }
 }
 
-function reef(scene, camera, hero, paint) {
+const reefStart=v(0,3,2.65), spring=v(4,2.75,-1.6)
+const gardens=[spring,v(4,3.4,19),v(-15,4.1,28),v(-25,2.7,8),spring]
+function reef(scene, camera, hero, paint, saved) {
   const sky = atmosphere(scene,camera,0x80e8e2,0x176e8c,0x0a425f,7,40)
   gardenFloor(scene)
   const rand=random(321), wall=paint(scene), light=paint(scene,true)
-  const spring=v(4,2.75,-1.6)
-  const route=[spring,v(4,3.4,19),v(-15,4.1,28),v(-25,2.7,8),spring]
+  const route=gardens
   const flowers=route.slice(1).map((p,i)=>reefFlower(scene,paint,p,i))
   const names=['rain bells','ember fans','storm lilies','blue spring']
   const schools=[shoal(scene,paint,v(-1,3,9),12,0),shoal(scene,paint,v(-7,4,23),9,4),shoal(scene,paint,v(-21,2,10),9,9)]
@@ -307,12 +308,16 @@ function reef(scene, camera, hero, paint) {
 
   // Each leg has its own camera bearing. Swimming forward always takes the
   // animal toward the next bloom, with free steering to either side.
-  const pos=v(0,3,2.65)
-  const origin=pos.clone()
-  const collect=interaction(.52)
-  let leg=0,t=0,bearing=Math.atan2(4,16.35),yaw=bearing,side=0,thrust=0,finish=0
+  const pos=saved?v().fromArray(saved.pos):reefStart.clone()
+  const origin=saved?v().fromArray(saved.origin):pos.clone()
+  const collect=interaction(.52,saved?.hold)
+  const growth=saved?saved.growth.slice():[0,0,0,0]
+  let {leg=0,t=0,bearing=Math.atan2(4,16.35),yaw=bearing,side=0,thrust=0,finish=0}=saved||{}
+  if(saved?.pulse!=null)pulse.start(route[leg].clone().add(v(0,.45,0)),saved.pulse)
   return {
-    step(dt,input){
+    snapshot:()=>({leg,t,bearing,yaw,side,thrust,finish,pos:pos.toArray(),origin:origin.toArray(),
+      hold:collect.elapsed(),growth:growth.slice(),pulse:pulse.elapsed()}),
+    step(dt,input,preview){
       t+=dt
       const goal=route[leg+1]
       const delta=goal ? goal.clone().sub(pos) : v()
@@ -320,11 +325,11 @@ function reef(scene, camera, hero, paint) {
       const normal=v(-dir.z,0,dir.x)
       const gap=delta.dot(dir)
       let near=goal && delta.length()<3.35
-      if(input.tap && !near) thrust=.72
+      if(input.tap && goal && !near) thrust=.72
       thrust=max(0,thrust-dt)
       const push=input.held || thrust>0
       const ahead=clamp(input.y+(push?1:0),-1,1)
-      if(goal){
+      if(goal&&!preview){
         bearing=turn(bearing,Math.atan2(dir.x,dir.z),settle(3.7,dt))
         const width=clamp(gap*.35+.26,.6,3.5)
         side=clamp(side+input.x*6.3*dt,-width,width)
@@ -336,7 +341,7 @@ function reef(scene, camera, hero, paint) {
         pos.y=y+(goal.y+.3*sin(t*1.37)-y)*settle(2,dt)
         yaw=turn(yaw,bearing-input.x*.42+(ahead<-.1 ? pi:0),settle(6,dt))
         near=pos.distanceTo(goal)<3.35
-      }else finish+=dt
+      }else if(!goal)finish=min(1.1,finish+dt)
 
       face(hero,dt,'swim',input.rank,t,pos,yaw,.06*sin(t*2.91),.18*input.x)
       const span=lens(camera)
@@ -347,14 +352,17 @@ function reef(scene, camera, hero, paint) {
       focus.y+=.94
       camera.lookAt(focus)
       sky()
-      if(collect(dt,input,near)){
+      if(!preview&&collect(dt,input,near)){
         pulse.start(goal.clone().add(v(0,.45,0)))
         origin.copy(pos)
         leg++
         side=0
         thrust=0
       }
-      flowers.forEach((update,i)=>update(t,dt,i<leg,i===leg))
+      flowers.forEach((update,i)=>{
+        growth[i]+= (Number(i<leg)-growth[i])*settle(4,dt)
+        update(t,growth[i],i<leg,i===leg)
+      })
       schools.forEach(f=>f(t))
       drift(t)
       pulse.update(dt)
@@ -557,19 +565,22 @@ function seabirds(scene,route){
     }
   }
 }
-function wind(scene,camera,hero,paint) {
+const thermals=[v(0,12,18),v(-4,14,34),v(1,16,51),v(5,12,68),v(-2,14,85),v(-5,15,101)]
+const rescue=v(-4,15,113)
+function wind(scene,camera,hero,paint,saved) {
   const sky=atmosphere(scene,camera,0x2e9ac7,0xffd9ac,0x86c7ba,20,91)
   const ocean=islandSea(scene,paint)
-  const route=[v(0,12,18),v(-4,14,34),v(1,16,51),v(5,12,68),v(-2,14,85),v(-5,15,101)]
+  const route=thermals
   const flock=seabirds(scene,route)
   const ray=rayFriend(scene,paint)
   const glints=dust(scene,paint,v(0,12,55),v(28,8,112),215,0xfff6cb,132)
-  const pos=v(0,12,0)
-  const last=v(-4,15,113)
-  const release=interaction(.62)
-  let t=0,k=0,dx=0,lean=0,boost=0,free=0,waiting=0
+  const pos=saved?v().fromArray(saved.pos):v(0,12,0)
+  const last=rescue
+  const release=interaction(.62,saved?.hold)
+  let {t=0,k=0,dx=0,lean=0,boost=0,free=0,waiting=0}=saved||{}
   return {
-    step(dt,input) {
+    snapshot:()=>({t,k,dx,lean,boost,free,waiting,pos:pos.toArray(),hold:release.elapsed()}),
+    step(dt,input,preview) {
       t+=dt
       let goal=route[k] || last
       const gap=goal.z-pos.z
@@ -580,11 +591,11 @@ function wind(scene,camera,hero,paint) {
       // The glider can circle near a rising current. After a pause, holding
       // Lift with the stick centered rides the current back to the middle.
       const stalled=route[k] && gap<=3.91 && Math.hypot(aim,goal.y-pos.y)>=2.14
-      waiting=stalled && abs(input.x)<.1 ? waiting+dt : 0
+      if(!preview)waiting=stalled && abs(input.x)<.1 ? waiting+dt : 0
       const assist=waiting>.65 && lifting
       const velocity=!route[k] || assist ? clamp(aim*2,-5,5) : -input.x*6.4
       dx+=(velocity-dx)*settle(7,dt)
-      if(!free){
+      if(!free&&!preview){
         pos.x=clamp(pos.x+dx*dt,-11,11)
         // The thermal pulls the glider gently toward its center.
         if(abs(input.x)<.08 && abs(aim)<1.65)pos.x+=aim*settle(2.35,dt)
@@ -603,12 +614,13 @@ function wind(scene,camera,hero,paint) {
         if(release(dt,input,!route[k] && last.z-pos.z<4.35)){
           free=.001
         }
-      } else {
-        free+=dt
-        pos.z+=dt*4.3
+      } else if(free) {
+        const advance=min(dt,2.2-free)
+        free+=advance
+        pos.z+=advance*4.3
       }
       lean+=(dx*.066-lean)*settle(6,dt)
-      face(hero,dt,'glide',input.rank,t,pos,dx*.039,.035*sin(t*3)+(lifting?-.083:.08),-lean)
+      face(hero,dt,'glide',input.rank,t,pos,dx*.039,.035*sin(t*3)+(boost>0||input.held?-.083:.08),-lean)
       ocean(t)
       glints(t)
       const at=last.clone()
@@ -711,11 +723,12 @@ function crownIsland(b,point,r,rand) {
   }
 }
 
-function clouds(scene,camera,hero,paint) {
+const seedRoutes={2:1,4:-1,5:1}
+function clouds(scene,camera,hero,paint,saved) {
   const sky=atmosphere(scene,camera,0x3b94cb,0xffdba0,0xddac89,13,59)
   const rand=random(78045), trees=paint(scene), mist=paint(scene,true)
   const pads=[v(0,0,0),v(0,1,8),v(-1,1.95,16),v(1.2,2.36,24),v(1.35,3.55,32),v(-.6,4.18,40),v(.5,5.1,48)]
-  const routes={2:1,4:-1,5:1}
+  const routes=seedRoutes
   const seeds={}
   for(let n=0;n<pads.length;n++){
     const p=pads[n]
@@ -752,18 +765,27 @@ function clouds(scene,camera,hero,paint) {
   trees.flush();mist.flush()
   const fern=cloudBird(scene,paint,1.22), adult=cloudBird(scene,paint,1.53)
   const pulse=signal(scene,paint,0xffdf69), drift=dust(scene,paint,v(0,4,23),v(28,16,56),210,0xffe887,17)
-  const pos=pads[0].clone(), from=v(), to=v()
-  const leap=interaction(.53)
-  let buffered=false
-  let t=0,step=0,age=0,flight=false,chosen=false,found=0,finish=0,look=0,steer=0
+  const leap=interaction(.53,saved?.hold)
+  let {t=0,step=0,age=0,flight=false,buffered=false,finish=0,look=0,steer=0}=saved||{}
+  // Reconstruct a jump from the crowns at its endpoints and the flight time.
+  // Seed identities matter: side crowns have a different takeoff position.
+  const picked=saved?saved.picked.slice():[]
+  for(const i of picked)seeds[i].sprout.visible=false
+  const pos=(picked.includes(step)?seeds[step].q:pads[step]).clone()
+  const from=pos.clone(),to=v()
+  let chosen=flight&&routes[step+1]===steer
+  if(flight)to.copy(chosen?seeds[step+1].q:pads[step+1])
+  if(saved?.pulse!=null)pulse.start(finish?nest:pos,saved.pulse)
   return {
-    step(dt,input) {
+    snapshot:()=>({t,step,age,flight,buffered,finish,look,steer,picked:picked.slice(),
+      hold:leap.elapsed(),pulse:pulse.elapsed()}),
+    step(dt,input,preview) {
       t+=dt
       const n=step+1
       // Accept a slightly early jump during landing, but never turn a
       // buffered jump into a call to Fern.
       if(flight && n<6 && age>.77 && input.tap) buffered=true
-      if(!flight && !finish){
+      if(!flight && !finish && !preview){
         const act=leap(dt,input,true) || buffered
         buffered=false
         if(step===6){
@@ -790,12 +812,14 @@ function clouds(scene,camera,hero,paint) {
         if(age>=1) {
           step=n
           flight=false
-          if(chosen) { found++; seeds[n].sprout.visible=false }
+          age=0
+          pos.copy(to)
+          if(chosen) { picked.push(n); seeds[n].sprout.visible=false }
           pulse.start(pos)
           steer=0
         }
       }
-      if(finish) finish+=dt
+      if(finish)finish=min(2.34,finish+dt)
       for(const [i,{q,sprout}] of Object.entries(seeds)){
         sprout.position.y=q.y+1.32
         sprout.rotation.z=.052*sin(2.1*t+Number(i))
@@ -814,6 +838,7 @@ function clouds(scene,camera,hero,paint) {
       const crop=clamp(camera.aspect*.2,.09,.32)
       camera.lookAt(pos.x+(frame.x-pos.x)*crop,baseY+.65+(flight ? .85*sin(pi*age) : 0),pos.z+3)
       sky(); drift(t); pulse.update(dt)
+      const found=picked.length
       if(finish) return {
         ...returning('Cloudroot','Fern is safe • Returning to shore',finish>=2.34),
         progress:'Home • '+found+' seeds',seeds:found
@@ -829,16 +854,77 @@ function clouds(scene,camera,hero,paint) {
   }
 }
 
-export function trip(id,scene,camera,hero) {
+const within=(x,a,b)=>Number.isFinite(x)&&x>=a&&x<=b
+const stage=(x,last)=>Number.isInteger(x)&&within(x,0,last)
+const xyz=p=>Array.isArray(p)&&p.length===3&&[0,1,2].every(i=>within(p[i],-150,150))
+const pulseValid=(age,active)=>age===null||(active&&within(age,0,.89))
+function validReef(s){
+  if(!stage(s.leg,4)||!xyz(s.pos)||!xyz(s.origin)||!within(s.pos[1],2,5)||
+     !within(s.bearing,-100,100)||!within(s.yaw,-1e6,1e6)||!within(s.side,-3.5,3.5)||
+     !within(s.thrust,0,.72)||s.hold>=.52||!within(s.finish,0,1.1)||
+     !pulseValid(s.pulse,s.leg>0)||!Array.isArray(s.growth)||s.growth.length!==4||
+     !Array.from(s.growth).every((g,i)=>within(g,0,i<s.leg?1:0)))return false
+  const pos=v().fromArray(s.pos),origin=v().fromArray(s.origin)
+  if(s.leg?origin.distanceTo(gardens[s.leg])>=3.35:!origin.equals(reefStart))return false
+  if(s.leg===4)return pos.equals(origin)&&!s.hold
+  const goal=gardens[s.leg+1],dir=goal.clone().sub(origin).setY(0)
+  const length=dir.length()
+  dir.normalize()
+  const delta=pos.sub(origin)
+  return !s.finish&&within(delta.dot(dir),-1e-6,length-2.45+1e-6)&&
+    abs(delta.z*dir.x-delta.x*dir.z-s.side)<1e-6
+}
+function validWind(s){
+  if(!stage(s.k,6)||!xyz(s.pos)||!within(s.pos[0],-11,11)||!within(s.pos[1],8,17)||
+     !within(s.dx,-6.4,6.4)||!within(s.lean,-.43,.43)||!within(s.boost,0,1.24)||
+     !within(s.waiting,0,s.t)||s.hold>=.62||!within(s.free,0,2.2))return false
+  const z=s.pos[2],prev=s.k?thermals[s.k-1].z-.002:0
+  if(s.k<6)return !s.free&&!s.hold&&within(z,prev,thermals[s.k].z)
+  const start=z-max(0,s.free-.001)*4.3
+  return within(start,prev,rescue.z-3.5+1e-6)&&(!s.free&&!s.hold||start>=rescue.z-4.35-1e-6)
+}
+function validCloud(s){
+  if(!stage(s.step,6)||typeof s.flight!=='boolean'||typeof s.buffered!=='boolean'||
+     ![-1,0,1].includes(s.steer)||!within(s.look,-pi,pi)||!within(s.finish,0,2.34)||
+     !within(s.age,0,1)||s.hold>=.53||!pulseValid(s.pulse,s.step>0)||
+     !Array.isArray(s.picked)||s.picked.length>3)return false
+  if(s.flight?(s.step>=6||s.age>=1):s.age!==0)return false
+  if(s.buffered&&(s.flight?s.age<=.77||s.step>=5:s.step===0||s.step===6))return false
+  if(s.finish&&s.step!==6)return false
+  return Array.from(s.picked).every((n,i)=>stage(n,s.step)&&Object.hasOwn(seedRoutes,n)&&(!i||s.picked[i-1]<n))
+}
+
+export function validTrip(id,s){
+  if(!s||typeof s!=='object'||Array.isArray(s)||s.version!==1||s.id!==id||
+     !within(s.t,0,1e9)||!within(s.hold,0,.62)||typeof s.held!=='boolean'||!within(s.x,-1,1))return false
+  if(id==='reef')return validReef(s)
+  if(id==='wind')return validWind(s)
+  if(id==='cloud')return validCloud(s)
+  return false
+}
+
+export function trip(id,scene,camera,hero,saved) {
+  const makers={reef,wind,cloud:clouds}
+  if(!Object.hasOwn(makers,id))throw new RangeError('Unknown expedition '+id)
+  if(saved!=null&&!validTrip(id,saved))throw new RangeError('Invalid expedition snapshot')
   if(hero.root.parent!==scene) scene.add(hero.root)
-  const make={reef,wind,cloud:clouds}[id]
-  if(!make) throw new RangeError('Unknown expedition '+id)
-  const run=make(scene,camera,hero,painter())
+  const run=makers[id](scene,camera,hero,painter(),saved)
+  let {x=0,held=false}=saved||{}
+  const finished=saved&&(id==='wind'?saved.free===2.2:saved.finish===(id==='reef'?1.1:2.34))
   // Keep a completed result stable across the controller's return to shore.
   let result
   return {
+    snapshot:()=>({version:1,id,x,held,...run.snapshot()}),
     step(dt,input={}) {
-      if(!result?.done) result=run.step(dt,{x:0,y:0,...input})
+      if(result?.done)return result
+      // A paused redraw must not cancel a half-held action or consume a jump.
+      if(finished||(!dt&&!input.tap)){
+        result=run.step(0,{x,y:0,held,rank:input.rank},true)
+      }else{
+        x=clamp(input.x||0,-1,1)
+        held=!!input.held
+        result=run.step(dt,{y:0,...input,x,held},false)
+      }
       return result
     }
   }

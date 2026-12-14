@@ -70,7 +70,14 @@ Guidance fades while you explore. Press **Q** to bring it back, or change **Trai
 
 ## Saves
 
-Shore progress autosaves in this browser for this site. Resume with **Continue family**. Existing shore saves remain compatible, including families partway through the flood. Existing traits and previously earned generations carry over. The journal starts when a family enters the new simulation. It leaves earlier seasons unrecorded. A finished family opens with **View completed story**. In-progress expeditions restart on re-entry. Browser saves stay separate from the Unreal desktop edition and do not sync between devices. Clearing site data removes the save.
+Open **Saved games** from the title screen or from **Pause** (P or Esc). The autosave appears first. Named saves show the most recent first, with the date, progress and an illustration.
+
+- **Save as new** creates a named copy while playing. From the title, use **Save a copy** to keep your autosave before starting a family.
+- **Save** beside a named game replaces it with your current progress, or with the autosave from the title. The game asks before overwriting.
+- **Load** resumes that save and makes it the new autosave. The named copy stays as you left it. **Continue** always follows the autosave.
+- **Delete** asks for confirmation. Deleting the active autosave ends the session and returns you to the title. Your other saves stay in the list.
+
+Autosaving works on the shore, in the cell pools, on expeditions and during the orbital survey. Existing families, traits and flood progress carry over. A finished family's story opens with **View completed story**. Saves stay in this browser on this device, separate from the Unreal desktop version. Clearing site data removes all local saves.
 
 ## Build and run locally
 

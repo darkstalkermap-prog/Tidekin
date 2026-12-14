@@ -245,3 +245,57 @@
  #sheet .traits button.sun{margin-top:2px}
  #sheet[data-page=evolve] h2{font-size:24px}
 }
+
+/* Saved families */
+#sheet[data-page=saves]{width:min(758px,98%);padding:clamp(18px,3vw,32px)}
+#sheet[data-page=saves] .dismiss{position:static}
+#sheet[data-page=saves] h2{margin:6px 0 9px}
+#sheet[data-page=saves] p{margin:0 0 14px;line-height:1.45}
+#sheet[data-page=saves] [data-go=save-new]{text-align:center;margin-bottom:14px}
+.saveRow{display:flex;align-items:center;gap:14px;padding:14px 0;border-top:1px solid #9cdbd02e}
+.saveArt{width:88px;height:60px;display:block;flex:none;border-radius:8px;overflow:hidden}
+.saveText{flex:1;min-width:0;color:#c4e3d8;font-size:14px;line-height:1.4}
+.saveText strong{display:block;overflow-wrap:anywhere;font-size:18px;font-weight:620;color:#fff1d6}
+.saveText small,.saveFooter small{font-size:13px;color:#a4c6c0}
+.slotActions,.saveFooter{display:flex;gap:7px;align-items:center}
+#sheet :is(.slotActions,.saveFooter) button{margin:0;width:auto;text-align:center;padding:10px 14px;font-size:15px;min-height:44px}
+#sheet .slotActions button[data-go^=load-]{background:#215553;border-color:#77bfad8c;color:#e4fff8}
+#sheet .slotActions button[data-go^=delete-]{color:#f6bfaa}
+#sheet button[data-go=confirm-delete]{background:#743d36;border-color:#ce8c7a;color:#fff0df}
+#sheet[data-page^=save] .grid button{text-align:center}
+.saveFooter{padding-top:15px;justify-content:space-between;border-top:1px solid #9cdbd02e}
+.saveFooter button{flex:none}
+#sheet p.saveNotice,#sheet p.saveWarning{font-size:15px;color:#b2eccb;overflow-wrap:anywhere}
+#sheet p.saveWarning{color:#ffd2ba}
+#sheet p.saveWarning:empty{display:none}
+#sheet[data-page=saveConfirm] .saveRow{border-bottom:1px solid #9cdbd02e}
+#sheet .emptySaves{text-align:center;padding:26px 8px 15px}
+#sheet .emptySaves strong{font:26px Georgia,serif;letter-spacing:-.03em}
+#sheet .emptySaves p{max-width:325px;margin:12px auto 24px}
+#saveName{display:block;width:100%;padding:12px 14px;font:inherit;user-select:text;touch-action:auto;border:1px solid #8cbbb0;border-radius:10px;color:#fff6e0;background:#041f24;margin:8px 0 14px}
+#saveName:focus{outline:2px solid #9be0cc;outline-offset:2px}
+@media(max-width:680px){
+ #sheet[data-page=saves]{width:100%;padding:16px}
+ .saveRow{flex-wrap:wrap;gap:10px}
+ .saveArt{width:76px;height:54px}
+ .saveText{font-size:13px}
+ .saveText strong{font-size:16px}
+ .slotActions{width:100%}
+ #sheet .slotActions button{flex:1;padding:9px 4px}
+ .saveFooter small{max-width:152px}
+ #sheet .saveFooter button{font-size:14px;padding:10px}
+}
+@media(max-height:700px) and (aspect-ratio > 4/5){
+ #cover{top:50%;max-height:98%;overflow:auto;touch-action:pan-y}
+ #beginnings{gap:6px;margin-top:2vh}
+ #beginnings>button{padding-block:8px}
+}
+@media(max-height:460px) and (aspect-ratio > 4/5){
+ #cover p{display:none}
+ #beginnings>button{padding-block:6px}
+ .sub button{padding-block:4px}
+}
+@media(max-height:600px) and (max-aspect-ratio:4/5){
+ #cover{top:3%;bottom:2%;overflow:auto;touch-action:pan-y}
+ #cover p{display:none}
+}

@@ -129,7 +129,30 @@ function globe(doc,i,resolution){
   })
 }
 
-export function orbit(canvas) {
+const scanSpan=1.49,arrival=4.85
+const between=(n,lo,hi)=>Number.isFinite(n)&&n>=lo&&n<=hi
+const planetIndex=i=>Number.isInteger(i)&&i>=0&&i<planets.length
+const position=p=>({x:p.x,y:p.y})
+const onChart=p=>!!p&&between(p.x,-946,946)&&between(p.y,-862,812)
+
+export function validOrbit(s){
+  if(!s||!between(s.time,0,Number.MAX_SAFE_INTEGER)||!onChart(s.ship)||
+     !between(s.ship.vx,-200,200)||!between(s.ship.vy,-200,200)||!Number.isFinite(s.ship.heading)||
+     !s.camera||!between(s.camera.x,-1024,1024)||!between(s.camera.y,-1024,1024)||
+     !between(s.scan,0,scanSpan)||!between(s.landing,0,arrival)||
+     !between(s.report,0,1.65)||!between(s.buffer,0,.33))return false
+  if(!Array.isArray(s.known)||s.known.length>planets.length||
+     new Set(s.known).size!==s.known.length||(!s.known.length&&s.report>0))return false
+  for(const i of s.known)if(!planetIndex(i))return false
+  if(s.landing>0){
+    return s.known.length===planets.length&&s.target===-1&&s.scan===0&&s.buffer===0&&onChart(s.approach)
+  }
+  if(s.approach!==null||!planetIndex(s.target)||s.known.includes(s.target))return false
+  const p=planets[s.target],gap=hypot(p.x-s.ship.x,p.y-s.ship.y)-p.r
+  return gap>=29-1e-6&&(!s.scan||(gap<=91&&s.buffer===0))
+}
+
+export function orbit(canvas,saved) {
   const g=canvas.getContext('2d')
   const doc=canvas.ownerDocument||document
   const resolution=clamp(min(canvas.width,canvas.height)/666)*.41+.59
@@ -144,7 +167,21 @@ export function orbit(canvas) {
   let w,h,scale,cx,cy,unit
   let time=0,scan=0,landing=0,last=-1,report=0,buffer=0,target=0
   let approach=null,done=false
-  const scanSpan=1.49,arrival=4.85
+  // Preserve discovery order for the last survey report. A landing is
+  // already in motion, so resume its original curve instead of retargeting.
+  function snapshot(){
+    return {time,scan,landing,report,buffer,target,ship:{...ship},camera:position(camera),
+      known:[...known],approach:approach&&position(approach)}
+  }
+  if(validOrbit(saved)){
+    ({time,scan,landing,report,buffer,target}=saved)
+    const {x,y,vx,vy,heading}=saved.ship
+    Object.assign(ship,{x,y,vx,vy,heading})
+    Object.assign(camera,position(saved.camera))
+    for(const i of saved.known){known.add(i);last=i}
+    approach=saved.approach&&position(saved.approach)
+    done=landing>=arrival
+  }
   function resize(){
     w=max(1,canvas.width);h=max(1,canvas.height)
     scale=min(w/519,h/548)
@@ -478,6 +515,6 @@ export function orbit(canvas) {
       aim:scan||landing?[0,0]:[(p.x-ship.x)*scale,(p.y-ship.y)*scale]
     }
   }
-  return {step}
+  return {step,snapshot}
 }
 

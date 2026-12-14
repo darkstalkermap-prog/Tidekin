@@ -36,6 +36,7 @@ export function guideText(s,mode,fruit){
   '<p><strong>Follow a descendant.</strong> Share three meals or complete a new habitat. Choose which survivor to follow. Your sibling travels beside you with a different trait. Open the Family journal on the Map or press J to see how the population changed.</p>'+
   '<p><strong>Watch the banks.</strong> Hunters hear running and smell food. Walk quietly with Brace (B or right click) or slip into deep water. When one crouches, move aside or brace just before it lunges. Bite with F or left click. Hold Shift or Run to sprint. Press Space or double-tap Run for a short bound on land.</p>'+
   '<p><strong>The Long Tide.</strong> Bring reeds to the village twice to build the towers. Watch the water, choose one ridge, then call Pip at the top. If a path floods, swim or climb around it.</p>'+
+  '<p><strong>Saved games.</strong> Pause with P or the pause button. Choose Saved games to name a new save, load a family or delete a save. Continue follows your latest autosave on this device.</p>'+
   button('back','Got it','',true)
 }
 export function adventureList(s){

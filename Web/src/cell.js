@@ -37,7 +37,32 @@ function ripples(doc) {
   return tile
 }
 
-export function cell(canvas) {
+const between=(n,lo,hi)=>Number.isFinite(n)&&n>=lo&&n<=hi
+const inPool=p=>!!p&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&
+  hypot(p.x/572,p.y/237)<=1.000001&&Number.isFinite(p.angle)
+const stalkerState=({x,y,angle,cool,warn,dash})=>({x,y,angle,cool,warn,dash})
+
+export function validCell(s) {
+  if(!s||!Number.isInteger(s.stage)||!between(s.stage,0,3)||
+     !between(s.time,0,Number.MAX_SAFE_INTEGER)||!Number.isInteger(s.seed)||!between(s.seed,0,0xffffffff)||
+     !inPool(s.hero)||!between(s.hero.vx,-228,228)||!between(s.hero.vy,-228,228))return false
+  if(!Array.isArray(s.predators)||s.predators.length!==3)return false
+  for(const p of s.predators){
+    if(!inPool(p)||!between(p.cool,-s.time,5)||!between(p.warn,0,.95)||
+       !between(p.dash,0,.74)||(p.warn&&p.dash))return false
+  }
+  const flags=[s.boosted,s.spent,s.shield,s.loss,s.adapted,s.blocked]
+  if(!flags.every(v=>typeof v==='boolean')||!between(s.mana,0,1)||
+     !between(s.hurt,0,4.8)||!between(s.bloom,0,.74)||!between(s.burst,0,.46)||
+     !between(s.seedFlash,0,1.92)||!between(s.split,0,splitSpan))return false
+  if(!Number.isInteger(s.mask)||!between(s.mask,0,(1<<min(3,s.stage+1))-1)||
+     (s.shield&&!(s.mask&(1<<s.stage))))return false
+  if(!Array.isArray(s.history)||s.history.length>3||new Set(s.history).size!==s.history.length)return false
+  for(const i of s.history)if(!Number.isInteger(i)||i<0||i>2)return false
+  return (s.split>0)===(s.history.length===3)&&(s.stage<3||s.history.length===0)
+}
+
+export function cell(canvas,saved) {
   const g=canvas.getContext('2d')
   const tile=ripples(canvas.ownerDocument||document)
   const hero={x:-130,y:20,vx:0,vy:0,angle:0}
@@ -54,8 +79,23 @@ export function cell(canvas) {
   const clusters=meals.map(([x,y])=>({x,y}))
   const blue={x:0,y:0}
   let time=0,stage=0,mask=0,hurt=0,split=0,burst=0,bloom=0,mana=1,seedFlash=0
-  let boosted=false,spent=false,shield=false,loss=false,adapted=false,blocked=false,bonus=0
+  let boosted=false,spent=false,shield=false,loss=false,adapted=false,blocked=false
   const history=[]
+  // Save pool coordinates. Targets follow the simulation clock, while
+  // orientation and canvas size are recalculated on the receiving device.
+  function snapshot(){
+    return {time,stage,mask,hurt,split,burst,bloom,mana,seedFlash,seed,
+      boosted,spent,shield,loss,adapted,blocked,hero:{...hero},
+      history:[...history],predators:predators.map(stalkerState)}
+  }
+  if(validCell(saved)){
+    ({time,stage,mask,hurt,split,burst,bloom,mana,seedFlash,seed,
+      boosted,spent,shield,loss,adapted,blocked}=saved)
+    const {x,y,vx,vy,angle}=saved.hero
+    Object.assign(hero,{x,y,vx,vy,angle})
+    history.push(...saved.history)
+    predators.forEach((p,i)=>Object.assign(p,stalkerState(saved.predators[i])))
+  }
   let w,h,scale,ox,oy,portrait
   function dimensions(){
     w=canvas.width||1
@@ -129,7 +169,7 @@ export function cell(canvas) {
       if(trail.length>25)trail.pop()
     }
     if(!(mask&(1<<stage)) && distance(hero,blue)<39) {
-      mask|=1<<stage;mana=1;spent=false;shield=true;seedFlash=1.92;bonus++
+      mask|=1<<stage;mana=1;spent=false;shield=true;seedFlash=1.92
       scatter(blue,'#64caff',8)
     }
     for(let j=0;j<3;j++){
@@ -511,9 +551,10 @@ export function cell(canvas) {
       :time<6?'Swim to the golden clusters. Avoid pink tendrils.'
       :'Golden clusters feed you. Blue plankton protects you.'
     const progress=done||split?'':history.length+' / 3 meals'
+    const bonus=(mask&1)+((mask>>1)&1)+((mask>>2)&1)
     return {title,hint,action:'Swim',progress,aim,done,gifts:bonus,mask,meals:stage*3+history.length}
   }
-  return {step}
+  return {step,snapshot}
 }
 
 
