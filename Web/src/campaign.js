@@ -1,22 +1,24 @@
+import {population,season,inherit} from './selection.js'
+
 // Distances on the coast are in meters. Only campaign state goes in local storage.
 export const gates = {
-  reef:  {name:'Undertow', at:[0,10], reward:'fins', tip:'Restore three coral gardens'},
-  wind:  {name:'Windways', at:[34,18], reward:'wings', tip:'Follow the seabirds to a stranded windray'},
-  cloud: {name:'Cloudroot', at:[-34,-18], reward:'legs', tip:'Leap to the nest and call Fern'}
+  reef:  {name:'Undertow', at:[0,10], tip:'Restore three coral gardens'},
+  wind:  {name:'Windways', at:[34,18], tip:'Follow the seabirds to a stranded windray'},
+  cloud: {name:'Cloudroot', at:[-34,-18], tip:'Leap to the nest and call Fern'}
 }
 export const traits={
-  legs:['Spring legs','Travel farther on each stride and tire more slowly.'],
-  armor:['Stone plates','Shield your flanks and strengthen your bite.'],
-  fins:['Tide fins','Swim faster and recover in deep water.'],
-  wings:['Wind sails','Ride the breeze on long bounds and run faster.']
+  legs:['Spring legs','Longer strides save breath on land. In water, long legs drag.'],
+  armor:['Stone plates','Thick plates soften bites and support a stronger jaw. Their weight slows a sprint.'],
+  fins:['Tide fins','Broad fins help you swim and heal in water. On land, they slow your stride.'],
+  wings:['Wind sails','Sails extend a bound and speed up a sprint. Running takes more breath.']
 }
 export const blooms=[[-14,-16],[15,-22],[0,-38]], reeds=[[-10,21],[12,27]],village=[0,38]
 export const dens=[[17,13],[-20,-12],[6,-32],[-36,11],[37,-8]]
 export const ridges={east:[54,-19],west:[-54,-19]}
 export const dist=(a,b)=>Math.hypot(b[0]-a[0],b[1]-a[1])
 export const limit=(x,lo=0,hi=1)=>Math.min(hi,Math.max(lo,x))
-export function fresh(){
-  return {version:1,pos:[0,17],heading:Math.PI,hp:100,breath:100,gen:1,meals:0,star:0,
+export function fresh(seed){
+  return {version:1,population:population(seed),pos:[0,17],heading:Math.PI,hp:100,breath:100,gen:1,meals:0,star:0,
     rank:{legs:0,fins:0,wings:0,armor:0,star:0},eaten:[],trips:[],taught:[],track:'',finish:'',seeds:0,wood:0,towers:0,
     time:0,tide:0,route:'',charted:false,swam:false,won:false,kills:0,ward:0,
     hunters:dens.map(at=>({pos:[...at],hp:100,attack:0,cool:0})),notes:0}
@@ -24,10 +26,11 @@ export function fresh(){
 export function valid(s){
   const point=p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)&&Math.hypot(...p)<72
   return s?.version===1&&point(s.pos)&&Array.isArray(s.hunters)&&s.hunters.length===dens.length&&
-    s.hunters.every(h=>point(h.pos)&&Number.isFinite(h.hp))&&Object.keys(fresh().rank).every(k=>Number.isFinite(s.rank?.[k]))&&
+    s.hunters.every(h=>point(h.pos)&&Number.isFinite(h.hp))&&Object.keys(fresh(0).rank).every(k=>Number.isInteger(s.rank?.[k])&&s.rank[k]>=0&&s.rank[k]<=3)&&
     Array.isArray(s.eaten)&&Array.isArray(s.trips)&&s.trips.every(k=>Object.hasOwn(gates,k))&&
     [s.time,s.gen,s.star,s.hp,s.meals,s.tide,s.towers,s.wood].every(Number.isFinite)&&s.star>=0&&s.star<=3&&
-    Number.isInteger(s.gen)&&s.gen>=1&&s.gen<=4&&s.meals>=0&&s.meals<=3&&
+    Number.isInteger(s.gen)&&s.gen>=1&&s.gen<=4&&
+    Object.keys(traits).reduce((slots,k)=>slots+3-s.rank[k],0)>=4-s.gen&&s.meals>=0&&s.meals<=3&&
     Number.isInteger(s.towers)&&s.towers>=0&&s.towers<=2&&
     Number.isInteger(s.wood)&&s.wood>=s.towers&&s.wood<=Math.min(2,s.towers+1)&&
     (!s.taught||Array.isArray(s.taught)&&s.taught.every(k=>completed(s).includes(k)))&&
@@ -70,13 +73,18 @@ export function startEscape(s,id){
   s.route=id;s.tide=0;s.track=''
   return true
 }
+// Meals, an unclaimed older encounter or a first expedition can each
+// support a generation. Only use the environment of a trip when it counts.
+function credit(s){return s.huntMedal||s.meals>=3?'':lesson(s)}
+export function branches(s){return season(s,credit(s))}
 export function advance(s,k){
   if(!Object.hasOwn(traits,k)||!ready(s)||s.rank[k]>=3)return false
-  const id=lesson(s)
+  const id=credit(s)
+  if(!inherit(s,k,id))return false
   if(s.huntMedal)s.huntMedal=false
   else if(s.meals>=3)s.meals=0
   else s.taught=[...(s.taught||[]),id]
-  s.rank[k]++;s.gen++;s.breath=s.hp=100
+  s.gen++;s.breath=s.hp=100
   if(s.gen===4)s.meals=0
   s.hunters.forEach((h,i)=>{if(h.hp<=0 && dist(s.pos,dens[i])>6)Object.assign(h,{hp:100,pos:[...dens[i]],attack:0,cool:2,stun:0,lunge:0,alert:0,death:0})})
   return true
@@ -85,8 +93,6 @@ export function award(s,id,seeds=0){
   if(id==='cloud') s.seeds=Math.max(s.seeds,seeds)
   if(!gates[id]||s.trips.includes(id))return false
   s.trips.push(id)
-  const k=gates[id].reward
-  s.rank[k]=Math.min(3,s.rank[k]+1)
   s.hp=s.breath=100
   return true
 }

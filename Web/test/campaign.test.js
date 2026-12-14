@@ -31,11 +31,13 @@ test('Defeating a hunter stays saved without free healing or evolution',()=>{
  assert.equal(s.kills,1);assert.equal(s.hp,61);assert.equal(s.gen,1)
  assert.equal(JSON.parse(JSON.stringify(s)).hunters[0].hp,0)
 })
-test('Expedition prizes apply once while seed records can improve',()=>{
+test('Expeditions bank one generation each without changing adult anatomy',()=>{
  const s=fresh()
  for(const id of ['reef','cloud','wind']) {assert.ok(award(s,id));assert.equal(award(s,id),false)}
- award(s,'cloud',3);assert.equal(s.rank.legs,1);assert.equal(s.seeds,3)
- assert.ok(s.rank.fins===1&&s.rank.wings===1)
+ award(s,'cloud',3);assert.equal(s.rank.legs,0);assert.equal(s.seeds,3)
+ assert.ok(s.rank.fins===0&&s.rank.wings===0)
+ for(const k of ['fins','legs','wings'])assert.ok(advance(s,k))
+ assert.deepEqual(s.rank,{legs:1,fins:1,wings:1,armor:0,star:0})
 })
 test('Invalid save data cannot become a playable family',()=>{
  for(const item of [null,{}, {...fresh(),pos:[NaN,8]}, {...fresh(),hunters:[]}, {...fresh(),route:'bad'}])assert.equal(valid(item),false)

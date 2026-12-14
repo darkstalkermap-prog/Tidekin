@@ -1,4 +1,4 @@
-import {adventureName,completed,gates,goal,storyStep,traits} from './campaign.js'
+import {adventureName,completed,gates,goal,storyStep} from './campaign.js'
 
 export const button=(id,t,tip='',strong=false)=>'<button data-go="'+id+'" class="'+(strong?'sun':'')+'">'+t+(tip?'<small>'+tip+'</small>':'')+'</button>'
 const objectives=['Raise four generations','Build both watchtowers','Read the tide','Reach high ground']
@@ -13,7 +13,7 @@ export function chapters(s){
 export function journey(s,fruit){
  const g=goal(s,fruit,'')
  if(!g)return 'You saved Pip. Explore freely or view the ending.'
- if(s.gen<4)return 'Generation '+s.gen+' of 4. Pip needs '+['three more meals','two more meals','one more meal'][s.meals]+' to grow. Exploring a new habitat also teaches your family a trait.'
+ if(s.gen<4)return 'Generation '+s.gen+' of 4. Pip needs '+['three more meals','two more meals','one more meal'][s.meals]+' to grow. Finishing a new adventure can also sustain a generation.'
  return g[3]
 }
 export function guideText(s,mode,fruit){
@@ -32,20 +32,21 @@ export function guideText(s,mode,fruit){
   '<p><strong>Find your way.</strong> Use WASD or the left stick. Drag to look. Press Q or tap Follow to face your destination. Hold ↑ or Follow for help walking there. Open the map with M.</p>'+
   '<p><strong>Care for Pip.</strong> Find orange sunfruit. Press E or tap Feed and wait while Pip eats. If danger approaches, step away to leave the fruit for later. Press R or tap Call Pip to bring Pip close.</p>'+
   '<p><strong>First swim.</strong> Swim together in the pond to prepare for the Long Tide. If Pip hesitates later, call or wait nearby. Families with tide fins can enter the water right away.</p>'+
-  '<p><strong>Pass on a trait.</strong> Share three meals or visit a new habitat. Turn the model to see how your family will change, then confirm your choice.</p>'+
+  '<p><strong>Natural selection.</strong> Young are born with different traits. Broad fins help in the pond, long legs on the open shore and sails on windy slopes. Thick plates help where hunters stalk the family.</p>'+
+  '<p><strong>Follow a descendant.</strong> Share three meals or complete a new habitat. Choose which survivor to follow. Your sibling travels beside you with a different trait. Open the Family journal on the Map or press J to see how the population changed.</p>'+
   '<p><strong>Watch the banks.</strong> Hunters hear running and smell food. Walk quietly with Brace (B or right click) or slip into deep water. When one crouches, move aside or brace just before it lunges. Bite with F or left click. Hold Shift or Run to sprint. Press Space or double-tap Run for a short bound on land.</p>'+
   '<p><strong>The Long Tide.</strong> Bring reeds to the village twice to build the towers. Watch the water, choose one ridge, then call Pip at the top. If a path floods, swim or climb around it.</p>'+
   button('back','Got it','',true)
 }
 export function adventureList(s){
  const cleared=completed(s)
- const rewards={star:'Lantern call',...Object.fromEntries(Object.entries(gates).map(([k,g])=>[k,traits[g.reward][0]]))}
+ const conditions={star:'Lantern call',reef:'Deep water',wind:'Windy slopes',cloud:'Long climbs'}
  const card=id=>id==='star'?button(id,'Starfall Grove <span>'+s.star+' / 3</span>','Sing to three flowers · Lantern call'):
-   button(id,gates[id].name,gates[id].tip+' · '+rewards[id])
- const done=cleared.map(id=>'<div class="earned"><div><b>✓ '+adventureName(id)+'</b><small>'+rewards[id]+' earned</small></div>'+
+   button(id,gates[id].name,gates[id].tip+' · '+conditions[id])
+ const done=cleared.map(id=>'<div class="earned"><div><b>✓ '+adventureName(id)+'</b><small>'+conditions[id]+'</small></div>'+
   (id==='star'?'':button('replay-'+id,'Replay'))+'</div>').join('')
  return '<div class="divider">Other habitats</div>'+
-  (cleared.length<4?'<p class="aside">'+(s.gen<4?'Complete a first visit to pass on a trait. Pip keeps any meals you shared.':'Optional. Your family can finish the story without these.')+'</p>':'')+
+  (cleared.length<4?'<p class="aside">'+(s.gen<4?'A first visit can support a generation. Pip keeps any meals you shared.':'Optional. Your family can finish the story without these.')+'</p>':'')+
   ['star',...Object.keys(gates)].filter(id=>!cleared.includes(id)).map(card).join('')+done+(s.towers===2?button('orbit','Orbital survey','Optional journey · Observe four worlds from space.'):'')
 }
 export function prompt(s,g,close,touch){

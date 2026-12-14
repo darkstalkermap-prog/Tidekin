@@ -26,12 +26,24 @@ function pigment(part, kind) {
   material.roughness = .64;
   const positions = part.geometry.attributes.position;
   const tint = new Float32Array(positions.count * 3);
+  // Skin-bound parts emerge from under the hide as the animal matures.
+  // Use one pigment map on both the wet gill fringe and its tail paddles.
+  const joints=part.geometry.attributes.skinIndex;
+  const fringe=kind==='reed' && part.isSkinnedMesh && material.name==='ReedCopper' ?
+    part.skeleton.bones.map(b=>/^(Gill|Web)/.test(b.name)) : null;
+  const mineral=new THREE.Color(0x428e89);
   for (let i=0; i<positions.count; i++) {
     const x=positions.getX(i), y=positions.getY(i), z=positions.getZ(i);
     const wave=Math.sin(.34*x + .21*y + .42*Math.sin(z*.58));
     const grain=Math.sin(2.4*y - x*1.13 + .79*z);
     const value=.86 + .10*wave + .075*grain + .16*smoothstep(y,9,49);
-    tint[3*i]=value; tint[3*i+1]=value; tint[3*i+2]=value+.025;
+    if (fringe && fringe[joints.getX(i)]) {
+      tint[3*i]=value*mineral.r/material.color.r;
+      tint[3*i+1]=value*mineral.g/material.color.g;
+      tint[3*i+2]=value*mineral.b/material.color.b;
+    } else {
+      tint[3*i]=value; tint[3*i+1]=value; tint[3*i+2]=value+.025;
+    }
   }
   part.geometry.setAttribute('color',new THREE.BufferAttribute(tint,3));
   material.vertexColors=true;
@@ -214,8 +226,99 @@ function player(model,clips,animated) {
   };
 }
 
+// The shell plates and tail lobes use the animal's bind coordinates in cm.
+// Their roots sit inside the body. Each moves with its own skeletal segment.
+const inherited=new Map();
+const matte=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.72,side:THREE.DoubleSide});
+function outgrowth(kind) {
+  if (inherited.has(kind)) return inherited.get(kind);
+  const positions=[],colors=[],indices=[];
+  const rgb=new THREE.Color();
+  const fin=kind==='fluke', n=fin ? 24 : 12, steps=fin ? 17 : 9;
+  const rows=kind==='hip' ? 3 : 2;
+  for (const sign of [-1,1]) for (let row=0;row<rows;row++) {
+    if (fin && row===1 && sign<0) continue;
+    const start=positions.length/3;
+    for(let i=0;i<=steps;i++){
+      const t=i/steps, curve=Math.sin(t*Math.PI);
+      for(let j=0;j<n;j++){
+        const angle=tau*j/n, a=Math.cos(angle), b=Math.sin(angle);
+        let x,y,z,tone;
+        if (fin) {
+          // A muscular leading edge tapers to a scalloped, flexible margin.
+          const ribs=Math.cos(16*a+2.2*t);
+          const width=(6.8*(1-t)+10.8*curve**.73)*(1+.032*ribs);
+          const thin=1.95*(1-t)+.77*curve;
+          if (row===0) {
+            x=width*a-18*t*t;
+            y=12*t*t+.86*curve+b*thin*(1+.2*ribs)+width*a*.29;
+            z=.32+27*t+.88*a*curve;
+          } else {
+            // The central keel grows up from the existing tail blade.
+            x=4+width*a*.91-14*t;
+            y=22.5*t+.17*width*a;
+            z=-b*thin*(1+.17*ribs);
+          }
+          const edge=t+.11*a+.04*ribs;
+          tone=edge>.92||a>.91 ? 0xdab879 : edge>.75 ? 0x203e43 :
+            edge>.66 ? 0x8abfa9 : edge>.27 ? 0x398686 : 0x295954;
+          rgb.setHex(tone).multiplyScalar(.91+.12*b+.09*ribs);
+        } else {
+          // Keratin scales overlap in the direction of the tail. Ridges
+          // on the outer faces weather to the same ochre as the cheek fans.
+          const rear=kind==='hip';
+          const span=(rear?20:14)-row*(rear?1.4:3.6);
+          const width=(6.1*(1-t)+3.8*curve)*(rear?1:.91);
+          const crown=b*(3.2*(1-t)+2.25*curve);
+          x=(rear?7:3.7)-row*(rear?9.3:8.4)-10*t*t+width*a;
+          y=-row*(rear?1.07:2.2)+6.5*curve+3.6*t-6.3*t*t+crown;
+          z=3+span*t;
+          const rim=t-.12*a;
+          tone=rim>.97 ? 0xdbba89 : rim>.8 ? 0xbd925c :
+            rim>.65 || a<-.83 ? 0x423b32 : a>.84 ? 0xa58860 : 0x6f5b42;
+          rgb.setHex(tone).multiplyScalar(.99+.16*b+.12*Math.cos(a*8));
+        }
+        positions.push(x,y,sign*z);
+        colors.push(rgb.r,rgb.g,rgb.b);
+        if(i>0){
+          const p=start+(i-1)*n+j,q=start+(i-1)*n+(j+1)%n;
+          if(sign>0)indices.push(p,q,p+n,q,q+n,p+n);
+          else indices.push(p,p+n,q,q,p+n,q+n);
+        }
+      }
+    }
+  }
+  const geometry=new THREE.BufferGeometry();
+  geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  inherited.set(kind,geometry);
+  return geometry;
+}
+function mountTrait(bone,anchor,kind,x,y,z) {
+  const mesh=new THREE.Mesh(outgrowth(kind),matte);
+  mesh.name=kind;
+  mesh.position.set(x,y,z).sub(anchor.position).applyQuaternion(anchor.inverse);
+  mesh.quaternion.copy(anchor.inverse);
+  mesh.visible=false;
+  mesh.castShadow=mesh.receiveShadow=true;
+  bone.add(mesh);
+  return mesh;
+}
+
+// The first inheritance needs enough length to emerge from the hide.
+// Later ranks add breadth and reach. Each segment interpolates continuously.
+function stage(rank,first,second,third) {
+  return rank<=1 ? first*rank :
+    rank<=2 ? first+(second-first)*(rank-1) : second+(third-second)*(rank-2);
+}
+
 function reedRig(model,bones,bind) {
   const display=makeDisplay(bones,bind);
+  const hipScutes=mountTrait(bones.Pelvis,bind.Pelvis,'hip',-23,57,0);
+  const tailScutes=mountTrait(bones.Tail1,bind.Tail1,'tail',-44,50,0);
+  const fluke=mountTrait(bones.Tip,bind.Tip,'fluke',-96,33,0);
   const sides=['L','R'].map((letter,i) => {
     const sign=i ? -1 : 1;
     const lead=new V(-32,-2.3,sign*47);
@@ -228,7 +331,9 @@ function reedRig(model,bones,bind) {
     const chain=['Upper','Lower','Hock','Foot'].map(suffix=>bones[key+suffix]);
     const axes=chain.map((b,i)=> i===3 ? new V(10,-1,0).normalize() :
       bind[chain[i+1].name].position.clone().sub(bind[b.name].position).normalize());
-    return {chain, axes, sign:index%2===0 ? 1 : -1, front:index<2, web:bones['Web'+key]};
+    const torso=[];
+    for(let b=chain[0].parent;b?.isBone;b=b.parent) torso.unshift(b);
+    return {chain, axes, torso, sign:index%2===0 ? 1 : -1, front:index<2, web:bones['Web'+key]};
   });
   const plates=[bones.PlateHip,bones.PlateBack,bones.PlateChest];
   const tail=[bones.Tail1,bones.Tail2,bones.Tail3,bones.Tip];
@@ -297,23 +402,33 @@ function reedRig(model,bones,bind) {
     const wind=Math.sin(time*3.7);
     const breath=Math.sin(time*4.4);
     const note=Math.sin(time*14.26+.85*breath);
-    const stride=1+.105*legs;
+    const stride=1+stage(legs,.183,.319,.43);
+    const shell=stage(armor,.65,.89,1.08);
+    const paddle=stage(fins,.711,.959,1.14);
+    hipScutes.visible=tailScutes.visible=shell>.005;
+    hipScutes.scale.set(.68+.32*shell,shell,shell);
+    tailScutes.scale.set(.66+.34*shell,shell,shell);
+    fluke.visible=paddle>.005;
+    fluke.scale.set(.41+.59*paddle,paddle,paddle*(1+.075*swim*Math.sin(beat)));
+    const tilt=.048*wind+.12*swim*Math.cos(beat);
+    fluke.quaternion.copy(bind.Tip.inverse).multiply(q.setFromAxisAngle(behind,tilt));
     const flap=smoothstep(jumpTime,.07,.36)*(1-smoothstep(jumpTime,.56,.92));
     for (const s of sides) {
       const side=s.sign;
-      const fin=.018+.315*fins;
+      const fin=.018+paddle;
       s.gill.scale.setScalar(fin+swim*(.98-.78*fin));
       bend(s.gill,forward,side*(.04*wind+.11*swim+.08*sing));
-      s.horn.scale.setScalar(.012+.33*armor);
-      s.shield.scale.setScalar(.014+.33*armor);
+      s.horn.scale.setScalar(.012+shell);
+      s.shield.scale.setScalar(.014+shell);
       s.fan.scale.setScalar((1+.077*fins)*(1-.17*glide));
       bend(s.fan,up,side*(.29*sing+.055*sing*note-.18*glide));
       bend(s.fan,across,.13*sing+.035*wind);
-      const base=.016+.334*wings;
+      const base=.016+stage(wings,.607,.883,1.102);
       const wide=Math.max(glide,swim*.88,jump*flap*.83);
       let span=base+swim*.17*(1-base);
       span+=(1.78+.115*wings-span)*glide;
       s.sail.scale.setScalar(span*(1+.1*jump*flap));
+      bend(s.sail,forward,side*base*(.045+.057*wind)*(1-wide));
       if (wide>.001) {
         const lift=.23+.084*Math.sin(time*3.2+.37*side)+.16*jump;
         target.set(-.4-.31*swim,lift,side);
@@ -325,15 +440,28 @@ function reedRig(model,bones,bind) {
         s.sail.quaternion.multiply(q);
       }
     }
-    for (const plate of plates) plate.scale.set(1+.05*armor,1+.255*armor,1+.08*armor);
+    for (const plate of plates) plate.scale.set(1+.035*armor,1+.35*armor,1+.24*armor);
     for (const limb of limbs) {
       const [hip,,,pad]=limb.chain;
-      hip.scale.setScalar(stride);
-      pad.scale.set(1+.077*fins+.22*swim,1+.078*legs+.12*swim,1);
-      limb.web.scale.setScalar(.014+.325*fins+swim*(1-.295*fins));
+      // Grow the vertical reach without stretching the stride into the
+      // other pair of feet. The lower legs pass outside the front elbows.
+      const muscle=1+(stride-1)*.34;
+      hip.scale.setScalar(muscle);
+      world.identity();
+      for (const bone of limb.torso) world.multiply(bone.quaternion);
+      axis.copy(across).applyQuaternion(q.copy(world).invert());
+      hip.position.addScaledVector(axis,limb.sign*(limb.front?4:17)*(stride-1));
+      for (let i=0;i<3;i++) {
+        world.multiply(limb.chain[i].quaternion);
+        axis.copy(up).applyQuaternion(q.copy(world).invert());
+        const segment=limb.chain[i+1].position;
+        segment.addScaledVector(axis,segment.dot(axis)*(stride/muscle-1));
+      }
+      pad.scale.set(1+.067*fins+.22*swim,1+.021*legs+.12*swim,1);
+      limb.web.scale.setScalar(.014+paddle+swim*(1-.83*paddle));
       if (open>.005) limbPose(limb,open,flight,spring,beat,jumpTime);
     }
-    bones.Tip.scale.set(1+.19*fins+.5*swim*fins,1+.043*fins+.048*star,1+.22*fins);
+    bones.Tip.scale.set(1+.11*paddle+.16*swim,1+.043*fins+.048*star,1+.19*paddle);
     for (let i=0;i<tail.length;i++) {
       const lag=beat-.76*(i+1);
       bend(tail[i],up,(.12+.052*i)*swim*Math.sin(lag)+.05*glide*Math.sin(time*3-.63*i));
@@ -413,10 +541,9 @@ export function animal(kind='reed') {
       // Preserve natural suspension in the gallop and the air phase.
       const lift=Math.max(0,min+1.1)*smoothstep(min,.1,4);
       const planted=.36-min+(action==='run' ? lift : 0);
-      const relaxed=pose ? 43*.105*growth.legs : 0;
+      const relaxed=pose ? 43*stage(growth.legs,.183,.319,.43) : 0;
       model.position.y=Math.max(planted,THREE.MathUtils.lerp(planted,relaxed,air));
     }
   }
   return {root,update};
 }
-

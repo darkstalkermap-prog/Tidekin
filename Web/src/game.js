@@ -5,13 +5,15 @@ import {cell} from './cell.js'
 import {orbit} from './orbit.js'
 import {groves} from './groves.js'
 import {trip} from './trips.js'
-import {gates,traits,village,ridges,limit,dist,dens,fresh,valid,goal,advance,award,risingTide,land,lesson,ready,adventureName,ridgeName,startEscape} from './campaign.js'
+import {gates,village,ridges,limit,dist,dens,fresh,valid,goal,advance,award,risingTide,land,branches,ready,adventureName,ridgeName,startEscape} from './campaign.js'
 import {button,chapters,guideText,journey,adventureList,prompt} from './journal.js'
 import {createHerd} from './herd.js'
-import {motion,bound,stepMotion,meal,share,crossing} from './movement.js'
+import {motion,travel,bound,stepMotion,meal,share,crossing} from './movement.js'
 import {skirmish,scent} from './hunt.js'
 import {createEffects} from './juice.js'
 import {createScore} from './score.js'
+import {encounter,restorePopulation,siblingRank} from './selection.js'
+import {fieldNotes,branchCard,branchTitle,seasonText,seasonNow} from './lineage.js'
 import {createPreview} from './preview.js'
 
 const $=id=>document.getElementById(id), all=q=>document.querySelectorAll(q)
@@ -54,9 +56,9 @@ function lockMenus(open){
 function modal(id,title,content){
   lockMenus(true)
   page=id;resetInput();show('modal',true);$('sheet').dataset.page=id
-  const exit=id==='help'?'back':id==='map'?'close':''
+  const exit=id==='help'?'back':id==='map'?'close':id==='lineage'?'map':''
   const x=exit?'<button class="dismiss" aria-label="Close" data-go="'+exit+'">×</button>':''
-  $('body').innerHTML=x+'<div class="section">Tidekin &nbsp; / &nbsp; '+(mode==='title'?'THE LONG TIDE':'GENERATION '+s.gen)+'</div><h2 id="dialog-heading">'+title+'</h2>'+content
+  $('body').innerHTML=x+'<div class="section">Tidekin &nbsp; / &nbsp; '+(mode==='title'?'THE LONG TIDE':id==='evolve'?'NATURAL SELECTION':'GENERATION '+s.gen)+'</div><h2 id="dialog-heading">'+title+'</h2>'+content
   $('sheet').scrollTop=0
   $('sheet').focus({preventScroll:true})
 }
@@ -94,6 +96,7 @@ function map(){
  const story=s.route?button('close','Continue to '+ridgeName(s.route),'Follow the high ground and call Pip on the ridge.',true):s.won?button('ending','Story complete','Remember the crossing',true):
     button('main',s.track==='star'?'Return to the family story':'Follow the family story',journey(s,garden.fruit),true)
  modal('map','Your coast','<div class="atlas"><div>'+story+chapters(s)+
+   button('lineage','Family journal <span>›</span>',seasonNow(s))+
    '<canvas id="chart" width="760" height="422" aria-label="Island map"></canvas></div><div>'+
    (s.route?'<p>The low trails are flooding. Pip can swim. Stay close on the crossing.</p>':adventureList(s))+'</div></div>'+button('close','Back to shore'))
  const c=$('chart').getContext('2d')
@@ -109,19 +112,21 @@ function map(){
  if(target&&!s.route&&target[0]!==village)pin(target[0],target[2]==='Feed'?'Sunfruit':target[2],'#ffd062')
  pin(s.pos,'You','#acfdec',-1);c.restore()
 }
+function journal(){
+ if(mode!=='shore')return
+ modal('lineage','Family journal',fieldNotes(s)+button('map','Back to map','',true))
+}
 function evolve(){
+ const outcome=branches(s)
  save()
- const id=s.meals>=3||s.huntMedal?'':lesson(s)
- const reward=id?(id==='star'?'Lantern call':traits[gates[id].reward][0]):''
- const intro=id?adventureName(id)+' · '+reward:s.huntMedal?'A trait from an earlier season':'Pip has grown. Choose a trait to pass on.'
- const choices=Object.keys(traits).filter(k=>s.rank[k]<3)
- chosen=choices.find(k=>!s.rank[k])||choices[0]
+ chosen=outcome.options[0]
  comparing=false
  modal('evolve','Generation '+(s.gen+1)+' of 4',
-  '<div class="growView"><div><canvas id="creature" aria-label="Drag to turn your creature"></canvas>'+
-  '<div class="compare"><span>'+intro+'</span><button id="compare">Hold to compare</button></div></div>'+
-  '<div class="traits">'+choices.map(k=>button('pick-'+k,traits[k][0],traits[k][1])).join('')+
-  button('inherit','Evolve','',true)+'</div></div>')
+  '<div class="growView"><div><canvas id="creature" aria-label="Drag to turn the descendant"></canvas>'+
+  '<div class="compare"><span>Drag to turn</span><button id="compare">Hold to see parent</button></div></div>'+
+  '<div class="traits"><p class="season">'+seasonText(outcome)+'</p>'+
+  '<div class="offspring">'+outcome.options.map(k=>branchCard(s,k)).join('')+'</div>'+
+  button('inherit','Follow this branch','',true)+'</div></div>')
  pick(chosen)
  $('compare').onpointerdown=e=>{e.currentTarget.setPointerCapture(e.pointerId);comparing=true}
  $('compare').onlostpointercapture=()=>{comparing=false}
@@ -131,7 +136,7 @@ function evolve(){
 function pick(id){
  chosen=id
  for(const b of all('.traits [data-go^="pick-"]'))b.setAttribute('aria-pressed',String(b.dataset.go==='pick-'+id))
- document.querySelector('[data-go="inherit"]').textContent='Pass on '+traits[id][0].toLowerCase()
+ document.querySelector('[data-go="inherit"]').textContent='Follow the young with '+branchTitle(s,id).toLowerCase()
 }
 function ending(){
  const refuge=ridgeName(s.finish||'east')
@@ -153,7 +158,7 @@ function ridgeView(dt){
    a.root.rotation.set(0,out+yaw,0)
    a.root.scale.setScalar(k)
    place(a,[x+dx*d,z+dz*d])
-   a.update(dt,(a===hero&&lookout<.94||a===pip&&lookout>.78&&lookout<1.91)?'sing':'idle',s.rank,elapsed+d)
+   a.update(dt,(a===hero&&lookout<.94||a===pip&&lookout>.78&&lookout<1.91)?'sing':'idle',a===partner?siblingRank(s):s.rank,elapsed+d)
  }
  for(const a of [...beasts,...shells])a.root.visible=false
  const portrait=camera.aspect<.85
@@ -167,8 +172,8 @@ function ridgeView(dt){
 }
 function afterAdventure(id,first){
  if(ready(s)){evolve();return}
- const gift=id==='star'?'Lantern call':traits[gates[id].reward][0]
- modal('reward',adventureName(id),'<p>'+(first?'Your family has learned '+gift.toLowerCase()+'.':'The family remembers this place.')+'</p>'+
+ const note=id==='star'?'Your family learned the lantern call.':'Your family made it home from '+adventureName(id)+'.'
+ modal('reward',adventureName(id),'<p>'+(first?note:'The family remembers this place.')+'</p>'+
     '<p>'+journey(s,garden.fruit)+'</p>'+button(s.won?'roam':'main',s.won?'Explore freely':'Follow the family story','',true)+button('map','View map'))
 }
 function challenge(){
@@ -197,6 +202,7 @@ function switchMode(next){
  }
 }
 function shore(reset=true){
+ restorePopulation(s)
  if(run&&field){
    scene.add(hero.root)
    const disposed=new Set()
@@ -259,6 +265,7 @@ function command(k){
  else if(k==='back'){dismiss();if(backPage==='pause')pause()}
  else if(k==='close')dismiss()
  else if(k==='map')map()
+ else if(k==='lineage')journal()
  else if(k==='title'){save();if(run&&mode!=='cell')shore();run=null;s=fresh();switchMode('title')}
  else if(k==='leave')shore()
  else if(k==='main'||k==='star'||k==='roam'){
@@ -434,7 +441,7 @@ function moveFamily(dt){
  const [px,pz]=s.pos,dx=sin(s.heading),dz=cos(s.heading)
  const close=gather||nearHunter
  const offset=close?1.18:1.72,lead=close?-.88:feeding?0:.24+.42*sin(elapsed*.82)
- follow(partner,px-1.42*dx+1.8*dz,pz-1.42*dz-1.8*dx,dt,.92,s.rank)
+ follow(partner,px-1.42*dx+1.8*dz,pz-1.42*dz-1.8*dx,dt,.92,siblingRank(s))
  const pos=feeding?.side||[px+lead*dx-offset*dz,pz+lead*dz+offset*dx]
  const wet=p=>ground(...p)<s.tide*3-.31
  const state=crossing(s,action,dt,wet(s.pos),wet(pipPosition()),gather>0)
@@ -493,14 +500,16 @@ function coastal(dt,input){
  if(feeding&&(mov>.08||input.guard||input.bite||input.jump))feeding=null
  const fast=mov>.05&&input.speed&&s.breath>1&&!input.guard
  const dir=mov>.05?facing+atan2(x,-y):s.heading
+ const from=s.pos
  if(input.jump&&!swim&&!input.guard&&bound(action,s,dir,fast)){
    signal('bound',s.pos);animTime=0
  }
  const inFlight=action.boost>0
  const lift=stepMotion(action,s,dt,next)
- if(!inFlight)s.breath=limit(s.breath+dt*(fast?(-13+s.rank.legs+(s.rank.star>1?3:0)):input.guard?-4:14),0,100)
+ const pace=travel(s.rank,swim,fast,input.guard)
+ if(!inFlight)s.breath=limit(s.breath+dt*pace.breath,0,100)
  if(mov>.05&&!inFlight){
-    const speed=(3.65+s.rank.legs*.54)*(swim?.64+.2*s.rank.fins:1)*(fast?1.7+s.rank.wings*.09:input.guard?.48:1)*mov
+    const speed=pace.speed*mov
     s.heading=turn(s.heading,dir,1-Math.exp(-10*dt))
     s.pos=next(s.pos,dt*speed*sin(dir),dt*speed*cos(dir))
     stepDelay-=dt
@@ -510,6 +519,7 @@ function coastal(dt,input){
       else if(!input.guard){cue('step');if(fast)effects.burst('splash',s.pos)}
     }
  }else if(feeding)s.heading=turn(s.heading,feeding.a,1-Math.exp(-7*dt))
+ encounter(s,dist(from,s.pos),swim,ground(...s.pos),nearHunter?dt:0)
  if(swim)s.hp=min(100,s.hp+dt*(1.5+s.rank.fins))
  g=scan()
  if(input.tap&&!feeding&&!inFlight)invoke(g,inReach(g))
@@ -670,12 +680,13 @@ function bind(){
    if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','Enter'].includes(k)&&!page&&mode!=='title')e.preventDefault()
    if(k==='F2'){e.preventDefault();if(!page)settings();else if(page==='settings')dismiss();return}
    if(k==='Escape'||k==='KeyP'){
-     if(page){if(!['evolve','lost','win'].includes(page))dismiss()}
+     if(page==='lineage')map()
+     else if(page){if(!['evolve','lost','win'].includes(page))dismiss()}
      else pause()
      return
    }
    if(page==='evolve'&&e.target.id!=='compare'){
-     if(/^Digit[1-4]$/.test(k)){
+     if(/^Digit[12]$/.test(k)){
        const choice=all('.traits [data-go^="pick-"]')[Number(k.slice(-1))-1]
        if(choice)command(choice.dataset.go)
      }
@@ -690,6 +701,7 @@ function bind(){
    }
    if(k==='KeyM')map()
    else if(k==='KeyH')info()
+   else if(k==='KeyJ'&&mode==='shore')journal()
    else if(k==='KeyQ'&&mode==='shore')aim()
    else push(binding(k))
  })

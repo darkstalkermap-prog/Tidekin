@@ -10,22 +10,28 @@ Choose **Start on shore** to meet Pip, or **Begin as a cell** to grow through th
 
 Bankstalkers follow the sound of running and investigate the scent of shared food. Walk quietly while braced, move away from the last place they saw you, or slip into deep water. A crouch means a lunge is coming. Step aside or brace just before contact to turn the hunter back. You can bite in close quarters and defeat a hunter. A family can also finish the whole story without fighting.
 
-## Evolution
+## Natural selection
 
-Share three meals or complete your first visit to a habitat. Choose a trait and drag to turn the creature. Use **Hold to compare** to see your current body. Confirm with **Pass on** to keep the change. You can also choose with the number keys and confirm with Enter.
+Follow a family through four generations. Share three meals with Pip or complete a new habitat to reach the next generation. Compare two surviving siblings, drag to turn the model and use **Hold to see parent** to compare their anatomy with the previous generation. Choose with the mouse, touch or number keys and confirm with **Follow** or Enter. The other sibling travels with you.
 
-| Trait | What it changes |
-| --- | --- |
-| Spring legs | Faster, more efficient running and longer bounds |
-| Stone plates | Stronger bites and better protection against lunges |
-| Tide fins | Faster swimming, quicker healing in water and confident crossings for Pip |
-| Wind sails | More time in the air on each bound and faster running |
+On Orra the young already vary at birth. The ground you cross and the threats you face represent conditions for 48 young across the coast. Survival differs by trait. The survivors contribute to 44 births in the next generation and four newcomers arrive from neighboring habitats. Your choice determines which family you play. The surrounding population reproduces independently.
+
+| Variation | Where it helps | Tradeoff |
+| --- | --- | --- |
+| Spring legs | Longer bounds and efficient travel across dry ground | Slower swimming |
+| Stone plates | Stronger bites and more protection against Bankstalkers | Slower sprint |
+| Tide fins | Faster swimming, recovery in water and confident crossings | Slower on land |
+| Wind sails | Faster sprints and longer bounds on exposed ground | More breath spent running |
+
+Press **J** or choose **Family journal** on the map. The journal records each season’s habitat, both siblings’ variations and the change in the wider population. Try swimming across the pond before the first generation change. Compare the next brood with a family that forages on the open trails.
+
+The model simplifies inheritance to one additional variation per generation. It tracks population counts, with each form represented by an inherited physical trait. The family can also learn behaviors such as swimming together. Starfall’s lantern call is a separate discovery.
 
 ## How to finish the story
 
 Open **Map** to see your family's progress. Press **Q** or tap **Follow** to face the next destination. Hold **↑** or **Follow** if you want help walking there. Use **E** or tap the action when you arrive.
 
-1. **Raise four generations.** Pass on a trait three times. You can mix shared meals with first visits to new habitats. Visiting a habitat preserves any unfinished meals.
+1. **Raise four generations.** Follow a descendant three times. You can mix shared meals with first visits to new habitats. Visiting a habitat preserves any unfinished meals.
 2. **Build by the village.** Gather reeds, return to the village and build. A second bundle finishes the tide mill.
 3. **Read the tide.** Use **Watch** at the village. Choose the lower eastern flats toward Dawn Spires or the higher trails of Moonwood.
 4. **Bring Pip to safety.** Water covers low paths as you travel. Swim across, or find higher ground. If Pip hesitates, call or wait nearby. At the ridge, use **Call** when Pip is close. One rescue finishes the story. You can revisit the ending or choose free exploration after the water recedes.
@@ -34,11 +40,11 @@ Open **Map** to see your family's progress. Press **Q** or tap **Follow** to fac
 
 Start optional trips from **Map**. Crossing an entrance never starts an adventure or changes your objective. Finished expeditions have a check mark and a separate replay confirmation. A replay gives no extra evolution.
 
-| Adventure | How to finish | Gift |
+| Adventure | How to finish | Conditions or discovery |
 | --- | --- | --- |
-| Undertow | Bloom three gardens. Swim to the beacon and use Return. | Tide fins |
-| Windways | Find the circling seabirds. Ride the updrafts and use Free ray. | Wind sails |
-| Cloudroot | Jump to the sixth crown and call Fern at the nest. | Spring legs |
+| Undertow | Bloom three gardens. Swim to the beacon and use Return. | Deep water |
+| Windways | Find the circling seabirds. Ride the updrafts and use Free ray. | Windy slopes |
+| Cloudroot | Jump to the sixth crown and call Fern at the nest. | Long climbs |
 | Starfall Grove | Sing once at each of the three flowers. | Lantern call |
 
 Hold the primary action or Space in an expedition to continue through a changing prompt. Choose **Return to the family story** to stop tracking Starfall. Completed blooms remain saved. Once the towers stand, **Orbital survey** appears on the map. Visit four worlds and scan inside each ring to return to the coast.
@@ -57,13 +63,14 @@ Hold the primary action or Space in an expedition to continue through a changing
 | Bite | F or left click | Bite |
 | Brace | Hold B or right click | Hold Brace |
 | Call Pip or use Lantern call | R | Call in the upper left |
+| Family journal | J | Map, then Family journal |
 | Map, help, pause | M, H, P or Escape | Map, ?, pause icon |
 
 Guidance fades while you explore. Press **Q** to bring it back, or change **Trail hints** in Settings to **Always** or **On request**. Release Run and Brace to recover breath. Settings has switches for sound and coast ambience.
 
 ## Saves
 
-Shore progress autosaves in this browser for this site. Resume with **Continue family**. Existing shore saves remain compatible, including families partway through the flood. Saves from 0.17 receive one evolution choice per completed adventure until generation four. A finished family opens with **View completed story**. In-progress expeditions restart on re-entry. Browser saves stay separate from the Unreal desktop edition and do not sync between devices. Clearing site data removes the save.
+Shore progress autosaves in this browser for this site. Resume with **Continue family**. Existing shore saves remain compatible, including families partway through the flood. Existing traits and previously earned generations carry over. The journal starts when a family enters the new simulation. It leaves earlier seasons unrecorded. A finished family opens with **View completed story**. In-progress expeditions restart on re-entry. Browser saves stay separate from the Unreal desktop edition and do not sync between devices. Clearing site data removes the save.
 
 ## Build and run locally
 

@@ -5,6 +5,22 @@ export function motion(){
   return {boost:0,span:0,turn:0,flash:0,settle:0,pace:0,braced:0}
 }
 
+// Rates per second at full stick deflection. Clamp old save data to the
+// playable ranks before applying a movement cost.
+const level=n=>Number.isFinite(n)?min(3,max(0,n)):0
+export function travel(rank,swimming,fast,guard){
+  const legs=level(rank?.legs),fins=level(rank?.fins)
+  const pace=swimming
+    ? 3.65*(.64+.2*fins)-.10*legs
+    : 3.65+.54*legs-.11*fins
+  if(guard)return {speed:pace*.48,breath:-4}
+  if(!fast)return {speed:pace,breath:14}
+  const wings=level(rank?.wings),armor=level(rank?.armor)
+  const speed=pace*(1.7+.09*wings-.075*armor)
+  const breath=-13+legs-wings+(level(rank?.star)>1?3:0)
+  return {speed,breath}
+}
+
 // A bound carries the animal in its takeoff direction. The ground resolver
 // still checks the entire path, and the animal remains vulnerable in the air.
 export function bound(m,s,yaw,running){
