@@ -1,5 +1,7 @@
 import {population,season,inherit} from './selection.js'
 
+import {prepareForage,seasonalGoal} from './forage.js'
+
 // Distances on the coast are in meters. Only campaign state goes in local storage.
 export const gates = {
   reef:  {name:'Undertow', at:[0,10], tip:'Restore three coral gardens'},
@@ -59,7 +61,7 @@ export function goal(s,fruit,task=s.track){
   if(s.route)return [ridges[s.route],ridgeName(s.route),'Call','Reach high ground and call Pip when the family is together.']
   if(task==='star'&&s.star<3)return [blooms[s.star],'Starfall Grove','Sing','Stand by the next flower and sing to open it.']
   if(s.won)return null
-  if(s.gen<4)return [fruit[nearest(s,fruit)],['','Pip is hungry','Along the water’s edge','A growing family'][s.gen],'Feed','Share ripe sunfruit with Pip or explore a new habitat.']
+  if(s.gen<4)return seasonalGoal(s)||[fruit[nearest(s,fruit)],['','Pip is hungry','Along the water’s edge','A growing family'][s.gen],'Feed','Share ripe sunfruit with Pip or explore a new habitat.']
   if(s.towers<2)return s.wood>s.towers?[village,'Return to the village','Build','Carry the reeds to the village and build a tower.']:
     [reeds[s.wood],'Gather reeds','Gather','Collect a bundle of reeds for the next tower.']
   if(!s.charted)return [village,'Read the tide','Watch','Watch the water from the village towers.']
@@ -81,10 +83,12 @@ export function advance(s,k){
   if(!Object.hasOwn(traits,k)||!ready(s)||s.rank[k]>=3)return false
   const id=credit(s)
   if(!inherit(s,k,id))return false
+ if(s.forage?.shared)s.population.records.at(-1).food=s.gen===2?'lily':'pod'
   if(s.huntMedal)s.huntMedal=false
   else if(s.meals>=3)s.meals=0
   else s.taught=[...(s.taught||[]),id]
   s.gen++;s.breath=s.hp=100
+ prepareForage(s,true)
   if(s.gen===4)s.meals=0
   s.hunters.forEach((h,i)=>{if(h.hp<=0 && dist(s.pos,dens[i])>6)Object.assign(h,{hp:100,pos:[...dens[i]],attack:0,cool:2,stun:0,lunge:0,alert:0,death:0})})
   return true

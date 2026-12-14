@@ -10,6 +10,16 @@ Choose **Start on shore** to meet Pip, or **Begin as a cell** to grow through th
 
 Bankstalkers follow the sound of running and investigate the scent of shared food. Walk quietly while braced, move away from the last place they saw you, or slip into deep water. A crouch means a lunge is coming. Step aside or brace just before contact to turn the hunter back. You can bite in close quarters and defeat a hunter. A family can also finish the whole story without fighting.
 
+## Seasonal food
+
+As the family grows, the coast changes. Sharing one seasonal food supplies up to two of Pip’s three meals. The family can also keep eating sunfruit or visit another habitat. Choose **Find sunfruit** on the map to change trails. Families already partway through an earlier version can use the map to find the seasonal food.
+
+- **Generation two brings rain.** Swim to a pink bud on the pond and choose **Float**. Wait for Pip and keep the water still. Choose **Share** as the petals open. Moving away closes the lily. A parent or sibling with tide fins helps the water settle faster.
+- **Generation three brings wind.** Choose a wind tree on the map. The western grove is quieter. A Bankstalker may be hunting along the eastern bank. Use **Call** under the hanging pod, watch your sibling leap, then **Crack** the fallen husk. Long legs or sails help your sibling reach the branch. Stone plates help the family open the pod.
+- **If a hunter interrupts**, head back to water, change groves or defend your family. A fallen pod stays where it landed. You can return to it after saving and loading.
+
+The family journal records shared lilies and pods. Feeding in the pond or on an exposed slope also affects which traits tend to survive locally.
+
 ## Natural selection
 
 Follow a family through four generations. Share three meals with Pip or complete a new habitat to reach the next generation. Compare two surviving siblings, drag to turn the model and use **Hold to see parent** to compare their anatomy with the previous generation. Choose with the mouse, touch or number keys and confirm with **Follow** or Enter. The other sibling travels with you.
@@ -31,7 +41,7 @@ The model simplifies inheritance to one additional variation per generation. It 
 
 Open **Map** to see your family's progress. Press **Q** or tap **Follow** to face the next destination. Hold **↑** or **Follow** if you want help walking there. Use **E** or tap the action when you arrive.
 
-1. **Raise four generations.** Follow a descendant three times. You can mix shared meals with first visits to new habitats. Visiting a habitat preserves any unfinished meals.
+1. **Raise four generations.** Follow a descendant three times. You can mix sunfruit, seasonal foods and first visits to new habitats. Visiting a habitat preserves any unfinished meals.
 2. **Build by the village.** Gather reeds, return to the village and build. A second bundle finishes the tide mill.
 3. **Read the tide.** Use **Watch** at the village. Choose the lower eastern flats toward Dawn Spires or the higher trails of Moonwood.
 4. **Bring Pip to safety.** Water covers low paths as you travel. Swim across, or find higher ground. If Pip hesitates, call or wait nearby. At the ridge, use **Call** when Pip is close. One rescue finishes the story. You can revisit the ending or choose free exploration after the water recedes.

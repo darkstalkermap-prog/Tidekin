@@ -89,17 +89,38 @@ function throat(ctx,rate,kind) {
   return sound
 }
 
+// A shower is many tiny impacts on leaves with occasional resonant drops
+// in the pond. Bake them once so their density never consumes extra voices.
+function patter(ctx,rate){
+  const buffer=ctx.createBuffer(1,rate*8,rate), out=buffer.getChannelData(0)
+  for(let at=0;at<out.length;at+=Math.ceil(rate*between(.002,.021))){
+    const pond=Math.random()<.1, pitch=between(710,2230)
+    const span=Math.floor(rate*(pond?between(.029,.067):between(.006,.028)))
+    const volume=between(.04,.31)
+    let last=0
+    for(let i=0;i<span&&at+i<out.length;i++){
+      const u=i/span, x=grain()
+      const impact=pond?sin(tau*pitch*i/rate*(1+.14*u))+.27*x:x-.6*last
+      out[at+i]+=volume*impact*min(1,22*u)*(1-u)**3
+      last=x
+    }
+  }
+  return buffer
+}
+
 export function createScore(ctx) {
   const rate=min(24000,ctx.sampleRate)
   const {air,water}=textures(ctx,rate)
   const calls=new Map(), recent=new Map(), voices=new Set()
-  const bus=volume=>{
+  const bus=(volume,destination=ctx.destination)=>{
     const node=ctx.createGain()
     node.gain.value=volume
-    node.connect(ctx.destination)
+    node.connect(destination)
     return node
   }
   const outdoors=bus(0), tension=bus(0), actions=bus(.88)
+  const weather=bus(0,outdoors)
+  let climate='',weatherAt=0,rain
   let enabled=true, mood='quiet', foot=1
   let breaker=0,breeze=0,wildlife=0,squall=0
 
@@ -208,7 +229,24 @@ export function createScore(ctx) {
     squall=t+time*between(.44,.61)
   }
 
-  function update(request,on=true){
+  function conditions(t){
+    const pan=pick([-1,1])*between(.35,.68)
+    if(climate==='rain'){
+      rain??=patter(ctx,rate)
+      const time=between(4.3,5.9)
+      play(weather,t,rain,between(.84,1.13),time,pan,.198,swell)
+      rush(weather,t,water,time,.036,-pan,between(2300,3450),1550,.56,wash)
+      weatherAt=t+time*between(.43,.57)
+    }else{
+      // Wind reaches the exposed crown before the lower branches answer.
+      const time=between(3.7,6.5)
+      rush(weather,t,air,time,.185,pan,184,between(410,710),.72,swell)
+      rush(weather,t+.37,air,time*.83,.115,-pan,2020,589,.76,wash)
+      weatherAt=t+time+between(.6,4.2)
+    }
+  }
+
+  function update(request,on=true,season=''){
     const now=ctx.currentTime
     if(on!==enabled){
       enabled=on
@@ -234,11 +272,20 @@ export function createScore(ctx) {
       }
       mood=next
     }
+    const climateNow=next!=='quiet'&&(season==='rain'||season==='wind')?season:''
+    if(climateNow!==climate){
+      climate=climateNow
+      fade(weather.gain,now,0,.06)
+      for(const v of voices)if(v.mix===weather)v.src.stop(now+.3)
+      weatherAt=now+.31
+      if(climate)weather.gain.setTargetAtTime(1,weatherAt,.24)
+    }
     if(mood==='quiet')return
     // Schedule from the audio clock rather than frame count. A stalled frame
     // can skip an event, but a tab coming back can never replay a backlog.
     if(now>=breaker)surf(now+.008,false)
     if(now>=breeze)reeds(now+.008)
+    if(climate&&now>=weatherAt)conditions(now+.008)
     if(mood==='calm'){
       if(now>=wildlife)distant(now+.008)
     }else{
@@ -273,6 +320,18 @@ export function createScore(ctx) {
         rest=.14
         break
       }
+      case 'shake':
+        rush(actions,t,air,.47,.24,pan,328*pitch,972,.76)
+        rush(actions,t+.024,water,.41,.121,pan+.21,1550,3970,.88)
+        rush(actions,t+between(.13,.21),water,.46,.085,pan-.24,3480,880,.64)
+        rest=.41
+        break
+      case 'landed':
+        rush(actions,t,air,.23,.48,pan,185*pitch,71,.64)
+        rush(actions,t+.006,water,.125,.112,pan,1300,303,.85)
+        rush(actions,t+between(.103,.15),air,.156,.18,pan+.13,244,116,.76)
+        rest=.25
+        break
       case 'feed':
         rush(actions,t,water,.115,.13,pan,1630,390,.75)
         rush(actions,t+.081,air,.27,.17,pan,631,261,.63)

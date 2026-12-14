@@ -191,7 +191,7 @@ function earth() {
   return g
 }
 
-function atmosphere(group,clock,flood,night) {
+function atmosphere(group,clock,flood,night,skies) {
   // Height and wind fields share a single filtered texture. Sampling the
   // actual bed gives the rising water a foam edge around every new inlet.
   const dim=256, data=new Uint8Array(dim*dim*4)
@@ -206,10 +206,10 @@ function atmosphere(group,clock,flood,night) {
   atlas.wrapS=atlas.wrapT=THREE.RepeatWrapping
   atlas.minFilter=atlas.magFilter=THREE.LinearFilter
   atlas.needsUpdate=true
-  const uniforms={field:{value:atlas},clock,flood,night}
+  const uniforms={field:{value:atlas},clock,flood,night,skies}
   const shared=`
     uniform sampler2D field;
-    uniform float clock, flood, night;
+    uniform float clock, flood, night, skies;
     const vec3 sun = vec3(-.375,.327,-.867);
     float n(vec2 p){return texture2D(field,p/256.).g;}
     vec3 skyColor(vec3 d){
@@ -217,7 +217,9 @@ function atmosphere(group,clock,flood,night) {
       float beam=max(0.,dot(d,sun));
       vec3 dawn=mix(vec3(.75,.92,.91),vec3(1.,.64,.37),pow(beam,4.));
       vec3 color=mix(dawn,high,smoothstep(-.06,.56,d.y));
-      return color+vec3(1.,.74,.41)*(.75*pow(beam,39.)+.31*pow(beam,9.));
+      color+=vec3(1.,.74,.41)*(.75*pow(beam,39.)+.31*pow(beam,9.));
+      color=mix(color,vec3(.29,.45,.53)+vec3(.19,.16,.13)*(1.-d.y),max(skies,0.)*.81);
+      return mix(color,vec3(.99,.55,.24),max(-skies,0.)*.38*(1.-abs(d.y)));
     }
   `
   const heavens=new THREE.Mesh(new THREE.SphereGeometry(1,24,14),new THREE.ShaderMaterial({
@@ -235,12 +237,13 @@ function atmosphere(group,clock,flood,night) {
         vec3 d=normalize(ray);
         vec3 sky=skyColor(d);
         float sunDot=dot(d,sun);
-        vec2 uv=d.xz*4./max(.11,d.y+.135)+vec2(.042*clock,-.012*clock);
+        vec2 uv=d.xz*4./max(.11,d.y+.135)+vec2(.042*clock,-.012*clock)*(1.+abs(skies)*1.75);
         float f=n(uv)*.59+n(uv*2.38)*.25+n(uv*5.12)*.16;
-        float puffs=smoothstep(.539,.69,f)*smoothstep(-.05,.24,d.y);
+        float puffs=smoothstep(.539,.69,f+.13*max(skies,0.))*smoothstep(-.05,.24,d.y);
         vec3 cream=mix(vec3(.68,.81,.89),vec3(1.,.97,.88),smoothstep(.56,.72,f));
+        cream=mix(cream,vec3(.30,.46,.57)+.32*f,max(skies,0.));
         sky=mix(sky,cream,puffs*.83);
-        sky+=vec3(1.,.84,.58)*smoothstep(.9983,.9991,sunDot)*2.5;
+        sky+=vec3(1.,.84,.58)*smoothstep(.9983,.9991,sunDot)*2.5*(1.-max(skies,0.));
         gl_FragColor=vec4(sky,1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -315,8 +318,8 @@ export function world(scene) {
     seed=(Math.imul(seed,1664525)+1013904223)>>>0
     return lerp(a,b,seed/4294967296)
   }
-  const clock={value:0},flood={value:0},night={value:0}
-  atmosphere(group,clock,flood,night)
+  const clock={value:0},flood={value:0},night={value:0},skies={value:0}
+  atmosphere(group,clock,flood,night,skies)
   const matte=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide})
   const light=new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide})
   const rock=new Carve(), tree=new Carve(), petals=new Carve(), gilt=new Carve(), far=new Carve()
@@ -686,7 +689,8 @@ export function world(scene) {
     }
   }
   const flock=mount(birds,light)
-  function update(t,tide=0,dusk=0) {
+  function update(t,tide=0,dusk=0,weather=0) {
+    skies.value=weather
     night.value=clamp(dusk)
     clock.value=t
     flood.value=3*clamp(tide)

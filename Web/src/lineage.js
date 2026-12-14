@@ -46,9 +46,10 @@ export function fieldNotes(s){
  const intro='<p>'+present+(ranks.length?' Your family carries '+new Intl.ListFormat('en').format(ranks)+'.':'')+'</p>'
  const history=records.slice().reverse().map(r=>{
    const i=forms.indexOf(r.followed)
+   const feeding=r.food==='lily'?' Pip shared a pond lily in the rain.':r.food==='pod'?' Your family brought a seedpod down together.':''
    const companion=r.sibling?' Your sibling inherited '+traits[r.sibling][0].toLowerCase()+'.':''
    return '<li>'+sketch(r.followed)+'<div><small>Generation '+r.gen+' &nbsp; · &nbsp; '+notes[r.habitat][0]+'</small><strong>'+traits[r.followed][0]+'</strong>'+
-    '<p>'+seasonText(r)+' Across the coast, '+r.survivors[i]+' of '+r.born[i]+' with '+traits[r.followed][0].toLowerCase()+' survived.'+companion+'</p></div></li>'
+    '<p>'+seasonText(r)+feeding+' Across the coast, '+r.survivors[i]+' of '+r.born[i]+' with '+traits[r.followed][0].toLowerCase()+' survived.'+companion+'</p></div></li>'
  }).join('')
  const table='<table class="census"><caption>Young born on the coast</caption><thead><tr><th>Trait</th><th>First record</th><th>Now</th></tr></thead><tbody>'+
    forms.map((k,i)=>'<tr><th scope="row">'+sketch(k)+traits[k][0]+'</th><td>'+(records[0]?.born[i]??born[i])+'</td><td>'+born[i]+'</td></tr>').join('')+'</tbody></table>'

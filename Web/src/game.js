@@ -6,7 +6,7 @@ import {orbit} from './orbit.js'
 import {groves} from './groves.js'
 import {trip} from './trips.js'
 import {gates,village,ridges,limit,dist,dens,fresh,goal,advance,award,risingTide,land,branches,ready,adventureName,ridgeName,startEscape} from './campaign.js'
-import {button,chapters,guideText,journey,adventureList,prompt} from './journal.js'
+import {button,chapters,guideText,journey,adventureList,prompt,otherTrail} from './journal.js'
 import {createHerd} from './herd.js'
 import {motion,travel,bound,stepMotion,meal,share,crossing} from './movement.js'
 import {skirmish,scent} from './hunt.js'
@@ -17,6 +17,10 @@ import {fieldNotes,branchCard,branchTitle,seasonText,seasonNow} from './lineage.
 import {createPreview} from './preview.js'
 import {saveStore,autoKey} from './saves.js'
 import {saveMenu} from './saveMenu.js'
+import {lilies} from './lilies.js'
+import {windtree} from './windtree.js'
+import {weather} from './weather.js'
+import {climate,prepareForage,chooseTrail,trees,switchGrove,special,beginForage,helperSpot,tend,foodSites,harvestMeal,shareHarvest} from './forage.js'
 
 const $=id=>document.getElementById(id), all=q=>document.querySelectorAll(q)
 const {sin,cos,atan2,hypot,PI,min,max}=Math, V=T.Vector3
@@ -27,21 +31,21 @@ function read(k){try{return JSON.parse(localStorage.getItem(k))}catch{return nul
 function write(k,data){try{localStorage.setItem(k,JSON.stringify(data));return true}catch{return false}}
 const opt={sound:true,music:true,guidance:0,quality:1,reverse:false,sensitivity:1,...read(config)}
 let s=fresh(),saved=store.current(),mode='title',page='',elapsed=0,saveIn=0,noticeTime=0,run=null,field=null
-let renderer,camera,island,garden,scene,hero,partner,pip,beasts,shells,updateHerd
+let renderer,camera,island,garden,pond,orchard,skies,scene,hero,partner,pip,beasts,shells,updateHerd
 let facing=0,tilt=.31,zoom=5,anim='',animTime=0,warden=0,feeding=null,orient=0,gather=0,watch=0,sharing=0,stepDelay=0
 let lookout=0,lamps,action=motion(),nearHunter=false,effects,score,preview,chosen='',comparing=false
 function cue(id){if(opt.sound)score?.cue(id)}
 function signal(id,p){effects.burst(id,p);cue(id)}
 function audio(){
  const mood=(page&&page!=='win')||mode==='title'||document.hidden||!opt.music?'quiet':nearHunter?'chase':s.route?'urgent':'calm'
- score?.update(mood,opt.sound)
+ score?.update(mood,opt.sound,mode==='shore'?climate(s):'')
 }
 let ctx,backPage='',down={},press={},pointer=null,stick=null,joy=[0,0],last=0,lastRun=-Infinity
 const turn=(a,b,u)=>a+atan2(sin(b-a),cos(b-a))*u
 function notify(msg,time=3.5){put('notice',msg);noticeTime=time}
 function capture(){
  const view=mode==='shore'?{facing,tilt,zoom,warden,watch,gather,pip:pipPosition(),
-   partner:[partner.root.position.x,partner.root.position.z],meal:feeding?.i,ate:feeding?.elapsed}:null
+   partner:[partner.root.position.x,partner.root.position.z],meal:feeding?.seasonal?'seasonal':feeding?.i,ate:feeding?.elapsed}:null
  return {state:s,mode,view,progress:run?.snapshot()??null}
 }
 function save(){
@@ -108,9 +112,10 @@ function map(){
  const target=goal(s,garden.fruit)
  const story=s.route?button('close','Continue to '+ridgeName(s.route),'Follow the high ground and call Pip on the ridge.',true):s.won?button('ending','Story complete','Remember the crossing',true):
     button('main',s.track==='star'?'Return to the family story':'Follow the family story',journey(s,garden.fruit),true)
- modal('map','Your coast','<div class="atlas"><div>'+story+chapters(s)+
+ modal('map','Your coast','<div class="atlas"><div>'+story+otherTrail(s)+
+   '<canvas id="chart" width="760" height="422" aria-label="Island map"></canvas>'+chapters(s)+
    button('lineage','Family journal <span>›</span>',seasonNow(s))+
-   '<canvas id="chart" width="760" height="422" aria-label="Island map"></canvas></div><div>'+
+   '</div><div>'+
    (s.route?'<p>The low trails are flooding. Pip can swim. Stay close on the crossing.</p>':adventureList(s))+'</div></div>'+button('close','Back to shore'))
  const c=$('chart').getContext('2d')
  c.save();c.translate(380,210)
@@ -120,10 +125,30 @@ function map(){
    c.fillStyle=y<s.tide*3?'#166682':y<s.tide*3+.5?'#c6b682':y<3?'#397565':y<6?'#50816e':'#a7b397';c.fillRect(x*2.78,z*2.78,3,3)
  }
  c.textBaseline='middle';c.font='600 28px system-ui'
- function pin(p,name,color,dir=1){const [x,y]=p.map(a=>a*2.78);c.beginPath();c.arc(x,y,9,0,PI*2);c.fillStyle=color;c.fill();c.textAlign=dir===1?'left':'right';c.strokeStyle='#09282b';c.lineWidth=5;c.strokeText(name,x+dir*15,y);c.fillText(name,x+dir*15,y)}
+ const labels=[]
+ function pin(p,name,color,dir=1){
+   const [x,y]=p.map(a=>a*2.78)
+   const width=c.measureText(name).width
+   // Offset nearby labels, keeping the marker at the real location.
+   for(const dy of [0,40,-40,80,-80]){
+     const u=x+dir*16,v=y+dy,lo=dir===1?u:u-width,hi=lo+width
+     if(Math.abs(v)>193||labels.some(b=>lo<b.hi+8&&hi>b.lo-8&&Math.abs(v-b.v)<35))continue
+     labels.push({lo,hi,v})
+     if(dy){
+       c.beginPath();c.moveTo(x,y);c.lineTo(x,v);c.lineTo(u,v)
+       c.lineWidth=2;c.strokeStyle=color;c.stroke()
+     }
+     c.fillStyle=color;c.textAlign=dir===1?'left':'right';c.strokeStyle='#09282b';c.lineWidth=5
+     c.strokeText(name,u,v);c.fillText(name,u,v)
+     break
+   }
+   c.beginPath();c.arc(x,y,9,0,PI*2);c.fillStyle=color;c.fill()
+ }
  pin([0,-38],'Starfall','#e3c5ed');pin(village,'Village','#faf0bc');pin(ridges.east,'Dawn Spires','#fff3cc');pin(ridges.west,'Moonwood','#fff3cc',-1)
- if(target&&!s.route&&target[0]!==village)pin(target[0],target[2]==='Feed'?'Sunfruit':target[2],'#ffd062')
- pin(s.pos,'You','#acfdec',-1);c.restore()
+ if(special(target)&&s.gen===3){
+   for(const [i,p] of trees.entries())pin(p,i?'East':'West',target[4]===i?'#ffd062':'#d5e4c8',i?1:-1)
+ }else if(target&&!s.route&&target[0]!==village)pin(target[0],special(target)?'Lilies':target[2]==='Feed'?'Sunfruit':target[2],'#ffd062')
+ pin(s.pos,'You','#acfdec',s.pos[0]>0?1:-1);c.restore()
 }
 function journal(){
  if(mode!=='shore')return
@@ -207,7 +232,7 @@ function switchMode(next){
  $('moves').classList.toggle('single',!coast)
  for(const b of all('#moves button:not(#primary)'))b.hidden=!coast
  show('primary',true);notify('',0);animTime=0
- if(next==='title')refreshTitle(store.current())
+ if(next==='title'){seasons(0,'');refreshTitle(store.current())}
 }
 function refreshTitle(entry){
  saved=entry
@@ -229,13 +254,17 @@ function clearRun(){
 }
 function shore(view){
  restorePopulation(s)
+ prepareForage(s)
  clearRun()
  switchMode('shore')
  facing=s.heading-PI;tilt=.32;zoom=5.35
  if(view){
    facing=view.facing;tilt=view.tilt;zoom=view.zoom;warden=view.warden
    watch=view.watch;gather=view.gather
-   if(Number.isInteger(view.meal)){
+   if(view.meal==='seasonal'){
+     feeding=harvestMeal(s)
+     if(feeding&&Number.isFinite(view.ate))feeding.elapsed=limit(view.ate,0,2.55)
+   }else if(Number.isInteger(view.meal)){
      const snack=meal(s,garden.fruit)
      if(snack&&snack.i===view.meal)feeding={...snack,elapsed:view.ate}
    }
@@ -317,7 +346,14 @@ function command(k){
  else if(k==='lineage')journal()
  else if(k==='title')toTitle()
  else if(k==='leave')shore()
+ else if(k==='other-grove'&&switchGrove(s)){
+   feeding=null;dismiss();aim();save()
+ }
+ else if(k==='fruit-trail'||k==='season-trail'){
+   if(chooseTrail(s,k==='season-trail')){feeding=null;dismiss();aim();save()}
+ }
  else if(k==='main'||k==='star'||k==='roam'){
+   if(k==='star')feeding=null
    s.track=k==='star'&&s.star<3?'star':'';dismiss();aim();save()
  }else if(k==='ending'&&s.won)ending()
  else if(k==='lantern'){if(!page&&mode==='shore')call()}
@@ -328,13 +364,18 @@ function command(k){
  }else if(k.startsWith('again-')&&s.trips.includes(k.slice(6)))expedition(k.slice(6))
  else if(gates[k]&&!s.trips.includes(k))expedition(k)
  else if(k==='orbit'&&s.towers===2&&!s.route)expedition('orbit')
- else if(k==='rest'){s.route='';s.tide=0;s.pos=[0,17];s.hp=s.breath=100;shore()}
+ else if(k==='rest'){
+   if(page==='lost'&&s.gen===3&&s.forage?.tree===1)switchGrove(s)
+   s.route='';s.tide=0;s.pos=[0,17];s.hp=s.breath=100;shore()
+ }
  else if(ridges[k]&&startEscape(s,k)){dismiss();aim();cue('call');save()}
  else if(k==='inherit'&&page==='evolve'){
    if(advance(s,chosen)){
      dismiss();signal('evolve',s.pos);warden=2.35
      aim();save()
      if(ready(s))evolve()
+     else if(s.gen===2)notify('Rain stirs the pond. Pink lilies are rising through the water.',4)
+     else if(s.gen===3)notify('Two trees bear seedpods. Choose a trail on the map.',4)
      else if(s.gen===4)notify('Your family can now build watchtowers. Gather reeds by the village.')
    }
  }else if(['sound','music','reverse','quality','sense','guidance'].includes(k)){
@@ -344,7 +385,14 @@ function command(k){
    write(config,opt);audio();resize();settings()
  }
 }
-function aim(){orient=7;const p=scan()?.[0];if(!p)return;facing=atan2(s.pos[0]-p[0],s.pos[1]-p[1]);tilt=.33}
+function aim(){
+ orient=7
+ const g=scan()
+ if(!g)return
+ const [p]=g
+ facing=atan2(s.pos[0]-p[0],s.pos[1]-p[1])
+ tilt=special(g)?s.gen===2?.42:.16:.33
+}
 function resize(){
  const w=innerWidth,h=innerHeight,ratio=min(devicePixelRatio,[.75,1.2,1.8][opt.quality],Math.sqrt(2400000/(w*h)))
  renderer.setPixelRatio(ratio);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()
@@ -360,6 +408,10 @@ function next(p,x,z,cap=70){
  let a=p[0]+x,b=p[1]+z
  const scale=min(1,cap/max(.01,hypot(a,b)))
  a*=scale;b*=scale
+ if(s.gen===3)for(const [tx,tz] of trees){
+   const dx=a-tx,dz=b-tz+2.8,d=hypot(dx,dz)
+   if(d<1.1){a=tx+1.1*dx/(d||1);b=tz-2.8+1.1*(d?dz/d:1)}
+ }
  for(let i=0;i<s.towers;i++){
   const u=i?3.1:-3.1, d=hypot(a-u,b-38)
   if(d<1.82){a=u+1.82*(a-u)/(d||1);b=38+1.82*(b-38)/(d||1)}
@@ -395,7 +447,7 @@ function renderShore(){
  beasts.forEach(a=>a.shade());shells.forEach(a=>a.shade())
  renderer.render(scene,camera)
 }
-function follow(a,x,z,dt,scale,rank,look=null){
+function follow(a,x,z,dt,scale,rank,look=null,pose=''){
  const p=a.root.position,d=hypot(x-p.x,z-p.z)
  const move=min(d,dt*min(11,1.25+d*2.4))
  const dx=(x-p.x)/(d||1),dz=(z-p.z)/(d||1)
@@ -409,16 +461,27 @@ function follow(a,x,z,dt,scale,rank,look=null){
    a.root.rotation.y=turn(a.root.rotation.y,yaw,1-Math.exp(-dt*7))
  }
  const afloat=ground(p.x,p.z)<s.tide*3-.31
- a.update(dt,afloat?'swim':eat?'feed':d>1.75?'run':stepping?'walk':'idle',rank,elapsed+(a===pip?.71:1.39))
+ a.update(dt,pose||(afloat?'swim':eat?'feed':d>1.75?'run':stepping?'walk':'idle'),rank,elapsed+(a===pip?.71:1.39))
 }
 function scan(){return goal(s,garden.fruit)}
-function inReach(g){return !!g&&dist(s.pos,g[0])<=(g[2]==='Feed'?2.48:2.95)}
+function inReach(g){return !!g&&dist(s.pos,g[0])<=(special(g)||g[2]==='Feed'?2.48:2.95)}
 function pipPosition(){const p=pip.root.position;return [p.x,p.z]}
 function invoke(g,close){
  if(!g){map();return}
  if(!close){aim();return}
  const act=g[2]
  orient=opt.guidance===2?0:6
+ if(special(g)){
+   if(s.forage.progress===1){
+     feeding=harvestMeal(s)
+     if(feeding)cue(s.gen===2?'young':'feed')
+   }else if(beginForage(s)){
+     aim();gather=4;anim='sing';animTime=.85
+     cue(s.gen===2?'young':'call')
+     save()
+   }
+   return
+ }
  if(act==='Feed'){
    feeding=meal(s,garden.fruit)
    if(feeding)cue('call')
@@ -443,7 +506,9 @@ function invoke(g,close){
 }
 function call(){
  if(feeding||watch||page)return
- if(s.route&&inReach(scan())){
+ const g=scan()
+ if(special(g)&&g[2]==='Call'&&inReach(g)){invoke(g,true);return}
+ if(s.route&&inReach(g)){
    if(land(s,pipPosition())){cue('call');save();ending();return}
    notify('Wait for Pip to reach you, then call again.')
  }
@@ -486,11 +551,24 @@ function combat(dt,input){
  show('target',nearHunter)
  if(victim)put('target',victim.behavior==='crouch'?'The Bankstalker crouches.':victim.behavior==='recover'?'It pulls back.':'A Bankstalker is close.')
 }
-function moveFamily(dt){
+function moveFamily(dt,disturbed){
  const [px,pz]=s.pos,dx=sin(s.heading),dz=cos(s.heading)
  const close=gather||nearHunter
  const offset=close?1.18:1.72,lead=close?-.88:feeding?0:.24+.42*sin(elapsed*.82)
- follow(partner,px-1.42*dx+1.8*dz,pz-1.42*dz-1.8*dx,dt,.92,siblingRank(s))
+ const helping=helperSpot(s)
+ const kin=siblingRank(s)
+ if(helping){
+   const f=s.forage,site=trees[f.index]
+   const stomp=sin(PI*f.reach)
+   follow(partner,...helping,dt,.92,kin,[site[0],site[1]-2.8],stomp>.03?'jump':'')
+   if(stomp>0){
+     partner.root.position.y+=stomp*(.54+.14*kin.legs+.09*kin.wings)
+     partner.root.rotation.x=-stomp*.21
+   }else partner.root.rotation.x=0
+ }else{
+   partner.root.rotation.x=0
+   follow(partner,px-1.42*dx+1.8*dz,pz-1.42*dz-1.8*dx,dt,.92,kin)
+ }
  const pos=feeding?.side||[px+lead*dx-offset*dz,pz+lead*dz+offset*dx]
  const wet=p=>ground(...p)<s.tide*3-.31
  const state=crossing(s,action,dt,wet(s.pos),wet(pipPosition()),gather>0)
@@ -516,15 +594,28 @@ function moveFamily(dt){
    const u=a.root.position,v=b.root.position,d=hypot(u.x-v.x,u.z-v.z)
    if(d<gap)place(a,next([v.x,v.z],gap*(u.x-v.x)/(d||1),gap*(u.z-v.z)/(d||1)))
  }
+ const sibling=partner.root.position
+ const event=tend(s,dt,pipPosition(),[sibling.x,sibling.z],disturbed)
+ if(event){
+   orient=opt.guidance===2?0:6
+   if(event==='open')cue('young')
+   else if(event==='closed')notify('The petals folded. Float again when the water is still.')
+   else if(event==='shake'||event==='landed')cue(event)
+   save()
+ }
  if(!feeding)return
- const result=share(s,feeding,pipPosition(),dt,false)
+ const seasonal=feeding.seasonal
+ const result=seasonal?shareHarvest(s,feeding,pipPosition(),dt):share(s,feeding,pipPosition(),dt,false)
  if(result==='done'){
    signal('feed',feeding.p);effects.burst('pickup',feeding.p)
    feeding=null;orient=opt.guidance===2?0:5
-   const smelled=scent(s)
+   const smelled=(!seasonal||s.gen===3)&&scent(s)
    save()
    if(ready(s)){evolve();return}
-   if(smelled)notify('A Bankstalker has picked up the scent. Move quietly or cross the pond.',4)
+   if(seasonal){
+     aim()
+     notify(smelled?'Pip is nearly full. A Bankstalker caught the scent.':'One meal left. Pip can finish with sunfruit.',4)
+   }else if(smelled)notify('A Bankstalker has picked up the scent. Move quietly or cross the pond.',4)
  }else if(result==='stop')feeding=null
 }
 function coastal(dt,input){
@@ -538,7 +629,7 @@ function coastal(dt,input){
  let g=scan(),x=input.x,y=input.y
  const assist=g&&(down.ArrowUp||down.follow)&&!down.KeyW
  if(assist&&!watch&&!feeding){
-    aim();x=0;y=dist(s.pos,g[0])<1.6?0:1
+    aim();x=0;y=dist(s.pos,g[0])<(special(g)?1.95:1.6)?0:1
  }
  if(feeding){
    feeding.brake=(feeding.brake||0)+dt
@@ -568,6 +659,9 @@ function coastal(dt,input){
       else if(!input.guard){cue('step');if(fast)effects.burst('splash',s.pos)}
     }
  }else if(feeding)s.heading=turn(s.heading,feeding.a,1-Math.exp(-7*dt))
+ else if(special(g)&&s.forage.index!==-1&&inReach(g)&&!nearHunter){
+   s.heading=turn(s.heading,atan2(g[0][0]-s.pos[0],g[0][1]-s.pos[1]),1-Math.exp(-5*dt))
+ }
  encounter(s,dist(from,s.pos),swim,ground(...s.pos),nearHunter?dt:0)
  if(swim)s.hp=min(100,s.hp+dt*(1.5+s.rank.fins))
  g=scan()
@@ -578,29 +672,45 @@ function coastal(dt,input){
  if(!s.hp){modal('lost','Back to the pond','<p>Your family pulls you out of danger. Rest by the pond with Pip. Bankstalkers won’t follow you into deep water.</p>'+button('rest','Rejoin Pip','',true));return}
  hero.root.rotation.y=s.heading;place(hero,s.pos,lift)
  hero.update(dt,inFlight?(s.rank.wings?'glide':'jump'):feeding?'feed':animTime?anim:input.guard?'brace':swim?'swim':fast?'run':mov?'walk':'idle',s.rank,elapsed)
- moveFamily(dt)
+ moveFamily(dt,mov>.08||inFlight||input.bite)
  if(page)return
  garden.update(elapsed,s)
  daylight(s.tide)
  aimCamera(dt)
+ seasons(dt,climate(s))
  shorePanel()
  if((saveIn-=dt)<=0)save()
 }
+function seasons(dt,season){
+ const sites=season?foodSites(s):[]
+ pond.update(elapsed,season==='rain'?sites:[])
+ orchard.update(elapsed,season==='wind'?sites:[])
+ skies.update(dt,elapsed,camera,season,opt.quality)
+}
 function daylight(tide){
- const dusk=.12+.38*tide
+ const season=mode==='shore'?climate(s):''
+ const rain=season==='rain',wind=season==='wind'
+ const dusk=.12+.38*tide+(rain?.28:0)
  lamps.sky.intensity=1.73-dusk*.54
- lamps.star.intensity=2.08-dusk*.64
- lamps.star.color.setRGB(1,.87-.21*dusk,.65-.18*dusk)
- island.update(elapsed,tide,dusk)
+ lamps.sky.color.setHex(rain?0xd6f2ff:wind?0xffefd3:0xfffaf4)
+ lamps.star.intensity=(rain?1.57:2.08)-dusk*.64
+ if(rain)lamps.star.color.setRGB(.8,.93,1)
+ else if(wind)lamps.star.color.setRGB(1,.76,.44)
+ else lamps.star.color.setRGB(1,.87-.21*dusk,.65-.18*dusk)
+ scene.fog.color.setHex(rain?0xacc7cf:wind?0xf3d9be:0xc1e0de)
+ scene.fog.density=rain?.023:.016
+ island.update(elapsed,tide,dusk,rain?1:wind?-1:0)
 }
 function shorePanel(){
  const g=scan(),close=inReach(g)
+ const waiting=close&&special(g)&&s.forage.index!==-1&&s.forage.progress<1
  const hints=opt.guidance===1||orient>0
  const guiding=!!g&&hints&&!feeding&&!watch&&!nearHunter
  show('nav',guiding&&!close)
  show('objective',!watch&&(guiding||close||!!feeding))
- show('kb',!watch&&(hints||nearHunter||close))
- if(feeding)panel('Sharing sunfruit','Stay close while Pip eats.','','Feed')
+ show('kb',!watch&&!waiting&&(hints||nearHunter||close))
+ show('primary',!waiting&&!feeding)
+ if(feeding)panel(feeding.seasonal?(s.gen===2?'Sharing lily seeds':'Opening the husk'):'Sharing sunfruit','Stay close while Pip eats.','','Feed')
  else if(g){
    panel(...prompt(s,g,close,onTouch()),close?g[2]:'Follow')
    const p=g[0],bearing=atan2(p[0]-s.pos[0],-(p[1]-s.pos[1]))+facing
@@ -614,12 +724,15 @@ function shorePanel(){
  show('health',s.hp<99||nearHunter);show('breath',s.breath<97)
  $('health').firstElementChild.style.width=s.hp+'%';$('breath').firstElementChild.style.width=s.breath+'%'
  $('vignette').style.opacity=String(action.flash>0?action.flash*1.6:s.hp<28?.16:0)
- put('kb',feeding?'Move to leave the fruit for later':nearHunter?'B  Brace    F  Bite    Shift  Run    Space  Bound':close?'E  '+g[2]+'     R  Call Pip     M  Map':'WASD  Move    Drag  Look    '+(g?'Q  Face goal    ↑  Follow    ':'')+'M  Map    H  Help')
+ put('kb',feeding?'Move to leave the food for later':nearHunter?'B  Brace    F  Bite    Shift  Run    Space  Bound':close?'E  '+g[2]+'     R  Call Pip     M  Map':'WASD  Move    Drag  Look    '+(g?'Q  Face goal    ↑  Follow    ':'')+'M  Map    H  Help')
 }
 function aimCamera(dt){
  sharing+=(Number(!!feeding)-sharing)*(1-Math.exp(-dt*3))
  const survey=limit(watch/2.9),rise=survey*survey*(3-2*survey)
- const angle=facing+.6*sharing
+ const pod=s.gen===3&&s.forage?.trail&&s.forage.index>=0&&s.track!=='star'
+ const drop=pod?s.forage.progress*limit((5-dist(s.pos,trees[s.forage.index]))/2):0
+ const angle=facing+.6*sharing+.54*drop*(1-sharing)
+ const pitch=min(1.03,tilt+.24*drop)
  const center=hero.root.position.clone();center.y=max(ground(...s.pos),s.tide*3-.37)+.96
  center.y+=rise*9.5-.27*sharing
  const portrait=limit((1-camera.aspect)*1.85)
@@ -627,7 +740,7 @@ function aimCamera(dt){
  center.x+=(pip.root.position.x-center.x)*focus
  center.z+=(pip.root.position.z-center.z)*focus
  center.z-=rise*8
- const back=new V(sin(angle)*cos(tilt),sin(tilt),cos(angle)*cos(tilt))
+ const back=new V(sin(angle)*cos(pitch),sin(pitch),cos(angle)*cos(pitch))
  let arm=(zoom-.42*sharing+6*rise)*max(1,min(2.04,.825/camera.aspect))
  for(let d=1.1;d<arm;d+=.32){
    const q=center.clone().addScaledVector(back,d),[a,b]=next([q.x,q.z],0,0,Infinity)
@@ -638,7 +751,7 @@ function aimCamera(dt){
  camera.position.copy(center).addScaledVector(back,arm)
  // Keep the horizontal clearance already measured and pivot above tight turns.
  const safe=min(zoom,3.86)*max(1,min(1.5,.71/camera.aspect))
- const lift=arm<safe?Math.sqrt(max(0,safe*safe-(arm*cos(tilt))**2))-arm*sin(tilt):0
+ const lift=arm<safe?Math.sqrt(max(0,safe*safe-(arm*cos(pitch))**2))-arm*sin(pitch):0
  action.lift=max(lift,(action.lift||0)*Math.exp(-dt*5))
  camera.position.y+=action.lift
  camera.position.y=max(camera.position.y,ground(camera.position.x,camera.position.z)+.55,s.tide*3+.55)
@@ -824,6 +937,7 @@ async function start(){
  resize()
  scene=new T.Scene();scene.background=new T.Color(0xb7e3ea);scene.fog=new T.FogExp2(0xc1e0de,.016)
  lighting(scene);island=world(scene);garden=groves(scene,ground)
+ pond=lilies(scene);orchard=windtree(scene,ground);skies=weather(scene)
  effects=createEffects(scene,ground)
  await loadAnimals()
  hero=animal();partner=animal();pip=animal()
