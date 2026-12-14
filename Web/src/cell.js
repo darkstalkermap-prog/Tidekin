@@ -130,14 +130,14 @@ export function cell(canvas) {
     }
     if(!(mask&(1<<stage)) && distance(hero,blue)<39) {
       mask|=1<<stage;mana=1;spent=false;shield=true;seedFlash=1.92;bonus++
-      scatter(blue,'#64caff',24)
+      scatter(blue,'#64caff',8)
     }
     for(let j=0;j<3;j++){
       if(history.includes(j))continue
       const p=clusters[stage*3+j]
       if(distance(hero,p)>39)continue
       history.push(j);bloom=.74;mana=min(1,mana+.34)
-      scatter(p,'#ffdd77',22)
+      scatter(p,'#ffdd77',7)
       if(history.length===3){
         split=splitSpan;boosted=false;burst=0;hero.vx=0;hero.vy=0
         return
@@ -304,20 +304,11 @@ export function cell(canvas) {
     const spin=time*1.74+i*2.13
     g.save()
     g.translate(p.x,p.y);g.rotate(p.angle)
-    if(p.warn>0){
-      const width=1-p.warn/.95
-      const stripe=g.createLinearGradient(0,0,195,0)
-      stripe.addColorStop(0,'#ff366da3');stripe.addColorStop(1,'#ff718b00')
-      g.fillStyle=stripe;g.fillRect(0,-16,195,32)
-      g.setLineDash([8,7]);g.lineDashOffset=-time*38
-      g.beginPath();g.moveTo(0,0);g.lineTo(184,0);stroke('#ffb3b8bf',2.5)
-      g.setLineDash([])
-      ring(0,0,65-31*width,'#ff577ab0',2.3)
-    }
-    if(p.dash>0)spot(-27,0,56,'#fb346950',15)
-    glow(0,0,63+p.warn*27,'#ec035fdb','#ff315954')
-    const squash=p.warn?1-.2*sin(time*17):1
-    g.scale(squash,squash)
+    // The tendrils draw in before a strike, then stream out behind it.
+    const draw=p.warn?1-p.warn/.95:0
+    const stretch=p.dash?sin(PI*p.dash/.74):0
+    glow(0,0,47+draw*9,'#b6205c92','#df546432')
+    g.scale(1-.24*draw+.26*stretch,1+.16*draw-.14*stretch)
     for(let k=0;k<12;k++){
       const a=tau*k/12+spin*.16
       const r=35.5+4.2*sin(spin*2.8+3*k)
@@ -480,12 +471,7 @@ export function cell(canvas) {
       ring(0,0,38+120*t,'#b8ffe36e',2.3)
     }else{
       organism(size,0)
-      if(mana<.995){
-        g.beginPath();g.arc(0,0,53,-PI*.42,PI*.42)
-        stroke('#042b41cf',5.12)
-        g.beginPath();g.arc(0,0,53,-PI*.42,PI*(mana*.84-.42))
-        stroke(spent?'#ffab74':'#ceffe3',3.27)
-      }
+
     }
     g.restore()
     g.restore()
@@ -512,21 +498,20 @@ export function cell(canvas) {
       aim=portrait?[-dy,dx]:[dx,dy]
     }
     const done=stage===3
-    const title=done?'Ready for shore':'Tidal pool '+(stage+1)+' of 3'
+    const title=done?'Ready for shore':['First light','The shallows','Open water'][stage]
     const hint=done?'Your first lineage is ready.'
-      :split?(stage===2?'Final division · heading to shore':'Dividing · next up is pool '+(stage+2))
-      :hurt>3.3?(loss?'Stung · reclaim the gold you dropped'
-        :blocked?'Blue shield absorbed the sting'
-        :adapted?'Tougher membrane · your gold is safe':'Your membrane is recovering')
-      :seedFlash>0?'Blue shield · fins unlocked for shore'
-      :(input.held||burst)&&hypot(input.x||0,input.y||0)<=.04?'Steer while holding Burst to swim faster'
-      :predators.some((o,i)=>i<=stage&&o.warn>0)?'Pink charge · burst sideways to escape'
-      :spent?'Burst recharging · keep swimming'
-      :shield?'Collect gold · a blue gift protects your cell'
-      :time<6?'Swim to the gold clusters · avoid pink tendrils'
-      :'Collect gold · blue gifts protect your membrane'
-    const progress='Gold '+(done?3:history.length)+' / 3'
-    return {title,hint,action:'Burst',progress,aim,done,gifts:bonus,mask,meals:stage*3+history.length}
+      :split?(stage===2?'Your young are ready for shore.':'Your cell is dividing.')
+      :hurt>3.3?(loss?'You lost a meal. Find another cluster.'
+        :blocked?'The blue plankton softened the sting.'
+        :adapted?'Your membrane has grown tougher.':'Your membrane is recovering.')
+      :seedFlash>0?'Blue plankton helps your family grow fins.'
+      :predators.some((o,i)=>i<=stage&&o.warn>0)?'The pink tendrils pull in. Swim aside.'
+      :spent?'Drift for a moment to rest.'
+      :shield?'Feed on the golden clusters.'
+      :time<6?'Swim to the golden clusters. Avoid pink tendrils.'
+      :'Golden clusters feed you. Blue plankton protects you.'
+    const progress=done||split?'':history.length+' / 3 meals'
+    return {title,hint,action:'Swim',progress,aim,done,gifts:bonus,mask,meals:stage*3+history.length}
   }
   return {step}
 }

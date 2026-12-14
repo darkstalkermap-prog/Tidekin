@@ -36,8 +36,11 @@ function terrain(x, z, r) {
   const trails = smooth(.25, 5, path(x,z))
   const ridge = 9.8 * gaussian(abs(x) - 55, z + 19, 13.6) +
     5.2 * gaussian(x + 13, z + 57, 16) + 4.6 * gaussian(x - 28, z - 52, 12)
+  // The eastern inlet floods before the western saddle. Both remain
+  // walkable at low water and join the original peaks above the tree line.
+  const inlet = gaussian(x-33,z-3,10), saddle = gaussian(x+34,z-1,9)
   const bed = .49 + .24*rolling + .12*fine +
-    smooth(12, 26, r) * (max(.04, hill) * (.57 + .49*trails) + ridge)
+    smooth(12, 26, r) * (max(.04, hill) * (.57 + .49*trails) * (1-.81*inlet) + ridge + 1.48*saddle)
   const edge = 70.3 + 1.36 * (1 + sin(atan2(z,x)*9 + rolling*2))
   return bed * smooth(9,11,r) - (bed+3.3) * smooth(edge,edge+5,r)
 }
@@ -672,7 +675,7 @@ export function world(scene) {
     side:THREE.DoubleSide,vertexColors:true,transparent:true,depthWrite:false,
     polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2
   }))
-  // Gliding shorebirds and falling sparks mark the wind direction.
+  // Gliding shorebirds mark the wind direction.
   const birds=new Carve()
   for(let i=0;i<13;i++){
     const p=polar(rand(16,49),rand(0,TAU),rand(11,21))
@@ -683,30 +686,12 @@ export function world(scene) {
     }
   }
   const flock=mount(birds,light)
-  const seeds=new Float32Array(213*3)
-  for(let i=0;i<213;i++){
-    const a=rand(0,TAU),r=rand(11,46),x=cos(a)*r,z=sin(a)*r
-    seeds.set([x,ground(x,z)+rand(.35,4.7),z],i*3)
-  }
-  const specks=new THREE.BufferGeometry()
-  specks.setAttribute('position',new THREE.BufferAttribute(seeds,3))
-  const halo=new Uint8Array(16*16*4)
-  for(let i=0;i<16*16;i++){
-    const k=1-clamp(hypot(i%16-7.5,floor(i/16)-7.5)/7.5)
-    halo.set([255,255,255,255*k*k],i*4)
-  }
-  const sprite=new THREE.DataTexture(halo,16,16)
-  sprite.magFilter=THREE.LinearFilter
-  sprite.needsUpdate=true
-  const motes=new THREE.Points(specks,new THREE.PointsMaterial({map:sprite,size:.13,color:0xffe293,transparent:true,opacity:.88,depthWrite:false}))
-  group.add(motes)
-  function update(t,tide=0,moonlit=false) {
-    night.value=moonlit?1:0
+  function update(t,tide=0,dusk=0) {
+    night.value=clamp(dusk)
     clock.value=t
     flood.value=3*clamp(tide)
     flock.rotation.y=t*.083
     flock.position.y=sin(t*.83)*.67
-    motes.position.set(.68*sin(t*.39),.37*sin(t*.96),.29*cos(t*.71))
   }
   return {group,ground,resolve,update}
 }

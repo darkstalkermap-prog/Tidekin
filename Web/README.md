@@ -1,49 +1,47 @@
 # Tidekin · The Long Tide
 
-Lead Pip and your family to high ground before the flood. The browser edition is a shorter, standalone campaign with its own island, expeditions and progression. It uses WebGL 2 and supports keyboard, mouse and touch.
+Raise Pip on the coast of Orra, pass traits to the next generation and reach high ground together. The browser edition is a shorter, standalone campaign with its own island, expeditions and progression. It uses WebGL 2 and supports keyboard, mouse and touch.
 
 [Play in your browser](https://darkstalkermap-prog.github.io/Tidekin/)
 
-## Wild Rush
+## Life on shore
 
-Take Pip on a 75-second run. Steering, biting or dashing starts the clock. Run through **three gold pearls** on the beach, **four blue pearls** in the pool and **five pink pearls** on the far bank. Follow the moving chevrons, then race back to the green beacon. The timer freezes during evolution. Your story family is separate.
+Choose **Start on shore** to meet Pip, or **Begin as a cell** to grow through the tidal pools first. Find the orange fruit by the pond. Approach a shrub and press **E** or tap **Feed**. Wait for Pip to come over and eat. You can step away from danger and save the fruit for later. As you travel, press **R** or tap **Call Pip** to keep Pip close. Swim together in the pond to prepare for the flood.
 
-- Keep a streak going by collecting another pearl, charging through a hunter, countering or riding a wave within five seconds. Each step increases the multiplier up to ×8. An unblocked hit breaks it.
-- The red stripe shows where a hunter will pounce. Step out of it, dash through the hunter or brace just before impact to counter and reset your dash. Dash or brace through turquoise waves.
-- Escape to bank your score with a bonus for remaining time and health. Your best score is saved in this browser. The first win unlocks **King Tide**, a moonlit 45-second run with faster hunters and 3.75 seconds between streak actions.
+Bankstalkers follow the sound of running and investigate the scent of shared food. Walk quietly while braced, move away from the last place they saw you, or slip into deep water. A crouch means a lunge is coming. Step aside or brace just before contact to turn the hunter back. You can bite in close quarters and defeat a hunter. A family can also finish the whole story without fighting.
 
 ## Evolution
 
-Select a trait and drag to turn the creature. Use **Hold to compare** to see your current body. Confirm with **Evolve** to keep the change. You can also choose with the number keys and confirm with Enter.
+Share three meals or complete your first visit to a habitat. Choose a trait and drag to turn the creature. Use **Hold to compare** to see your current body. Confirm with **Pass on** to keep the change. You can also choose with the number keys and confirm with Enter.
 
 | Trait | What it changes |
 | --- | --- |
-| Spring legs | Longer, higher dashes and faster running |
-| Stone plates | Stronger bites and dash impacts, less damage taken |
-| Tide fins | Faster swimming, healing in water and shorter dash cooldown |
-| Wind sails | Dashing stuns nearby hunters and gives you more time in the story escape |
+| Spring legs | Faster, more efficient running and longer bounds |
+| Stone plates | Stronger bites and better protection against lunges |
+| Tide fins | Faster swimming, quicker healing in water and confident crossings for Pip |
+| Wind sails | More time in the air on each bound and faster running |
 
 ## How to finish the story
 
-Choose **Begin as a cell** or **Start on shore**. A cell collects three gold clusters in each of three pools. Blue gifts block a sting. On shore the Map shows four story milestones. Hold **↑** or **Follow** to approach the gold diamond, then use **E** or tap the gold action.
+Open **Map** to see your family's progress. Press **Q** or tap **Follow** to face the next destination. Hold **↑** or **Follow** if you want help walking there. Use **E** or tap the action when you arrive.
 
-1. **Raise four generations.** Feed Pip three gold fruits, defeat a hunter on the main trail or finish a new adventure to earn a trait. Make three choices to reach generation four. You can mix these methods, and finishing an adventure preserves any partial meal count.
-2. **Build two watchtowers.** Gather a bundle of reeds, return to the village and build. Repeat with the second bundle.
-3. **Survey four worlds.** Launch from the village. Steer to each planet and hold or tap **Scan** inside its ring.
-4. **Rescue Pip.** Choose Dawn Spires or Moonwood to start the flood timer. Dash or brace through the waves to avoid losing two seconds. Follow the diamond and use **Call** once Pip catches up. One successful rescue completes the story. Finish at the title or choose free exploration without another flood.
+1. **Raise four generations.** Pass on a trait three times. You can mix shared meals with first visits to new habitats. Visiting a habitat preserves any unfinished meals.
+2. **Build by the village.** Gather reeds, return to the village and build. A second bundle finishes the tide mill.
+3. **Read the tide.** Use **Watch** at the village. Choose the lower eastern flats toward Dawn Spires or the higher trails of Moonwood.
+4. **Bring Pip to safety.** Water covers low paths as you travel. Swim across, or find higher ground. If Pip hesitates, call or wait nearby. At the ridge, use **Call** when Pip is close. One rescue finishes the story. You can revisit the ending or choose free exploration after the water recedes.
 
-## Adventures
+## Other habitats
 
-Start adventures from **Map**. Crossing an entrance never starts an adventure or changes your objective. Finished expeditions have a check mark and a separate replay confirmation. Replays give no extra evolution. Each of the three expeditions adds three seconds to the escape on its first completion. Each wing rank adds two seconds and each amber seed in your best Cloudroot run adds one.
+Start optional trips from **Map**. Crossing an entrance never starts an adventure or changes your objective. Finished expeditions have a check mark and a separate replay confirmation. A replay gives no extra evolution.
 
 | Adventure | How to finish | Gift |
 | --- | --- | --- |
 | Undertow | Bloom three gardens. Swim to the beacon and use Return. | Tide fins |
-| Windways | Guide the windray through six hoops, then use Free ray. | Wind sails |
+| Windways | Find the circling seabirds. Ride the updrafts and use Free ray. | Wind sails |
 | Cloudroot | Jump to the sixth crown and call Fern at the nest. | Spring legs |
-| Starfall Grove | Sing in the green band at three flowers. Match two, then three, then four notes. | Lantern call |
+| Starfall Grove | Sing once at each of the three flowers. | Lantern call |
 
-Hold the gold action button or Space through a changing expedition prompt. Starfall still needs individual timed notes. Select **Return to the family story** on the map to stop tracking the flowers. Completed blooms and notes remain saved.
+Hold the primary action or Space in an expedition to continue through a changing prompt. Choose **Return to the family story** to stop tracking Starfall. Completed blooms remain saved. Once the towers stand, **Orbital survey** appears on the map. Visit four worlds and scan inside each ring to return to the coast.
 
 ## Controls
 
@@ -53,19 +51,19 @@ Hold the gold action button or Space through a changing expedition prompt. Starf
 | Look on shore | Drag to turn, wheel to zoom | Drag the view |
 | Face or follow the goal | Q to face, hold ↑ to follow | Tap Follow to turn or hold to move |
 | Use a story action | E or Enter | Gold button |
-| Dash | Space on shore or in Wild Rush | Tap Run on shore or Dash in Wild Rush |
+| Bound on land | Space on shore | Double-tap Run |
 | Cell, orbit or expedition action | Space, E or Enter | Gold button |
 | Sprint | Hold Shift | Hold Run |
 | Bite | F or left click | Bite |
 | Brace | Hold B or right click | Hold Brace |
-| Lantern call | R | Lantern call above the health bar |
+| Call Pip or use Lantern call | R | Call in the upper left |
 | Map, help, pause | M, H, P or Escape | Map, ?, pause icon |
 
-In Wild Rush use WASD, the arrows or the stick to steer manually. In the story, ↑ follows your objective. Release Run and Brace to recover breath. Settings has separate music and sound switches.
+Guidance fades while you explore. Press **Q** to bring it back, or change **Trail hints** in Settings to **Always** or **On request**. Release Run and Brace to recover breath. Settings has switches for sound and coast ambience.
 
 ## Saves
 
-Shore progress autosaves in this browser for this site. Resume with **Continue family**. Saves from 0.17 receive one evolution choice per completed adventure until generation four. A finished family opens with **View completed story**. In-progress expeditions restart on re-entry. Browser saves stay separate from the Unreal desktop edition and do not sync between devices. Clearing site data removes the save.
+Shore progress autosaves in this browser for this site. Resume with **Continue family**. Existing shore saves remain compatible, including families partway through the flood. Saves from 0.17 receive one evolution choice per completed adventure until generation four. A finished family opens with **View completed story**. In-progress expeditions restart on re-entry. Browser saves stay separate from the Unreal desktop edition and do not sync between devices. Clearing site data removes the save.
 
 ## Build and run locally
 

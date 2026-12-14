@@ -2,8 +2,8 @@
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#092a2c"><title>Tidekin · The Long Tide</title>
-<meta name="description" content="Raise a family, pass down your traits and race the Long Tide in this 3D evolution adventure. Play in your browser with touch or keyboard.">
-<base href="./Web/"><link rel="icon" href="shell.svg"><link rel="stylesheet" href="style.css?v=19">
+<meta name="description" content="Raise a family, pass down your traits and survive the Long Tide in this 3D evolution adventure. Play in your browser with touch or keyboard.">
+<base href="./Web/"><link rel="icon" href="shell.svg"><link rel="stylesheet" href="style.css?v=20">
 </head><body>
 <main id="game">
 <canvas id="sea" aria-label="The tidal coast"></canvas><canvas id="micro" hidden></canvas>
@@ -12,31 +12,29 @@
     <div class="eyebrow"><img src="shell.svg" width="38" alt=""> ORRA &nbsp; / &nbsp; THE TIDAL COAST</div>
     <h1>Tidekin</h1>
     <div class="tag"><i></i> THE LONG TIDE <i></i></div>
-    <p>Outrun the pack. Evolve on the move.<br>Bring Pip home before the tide.</p>
+    <p>Raise Pip on a changing shore.<br>Pass on what helps your family survive.</p>
     <div id="beginnings" hidden>
-      <button class="sun" data-go="rush" id="rush"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 16 12 5h9l8 11-13 13Z M4 16h24M11 6l5 10 5-10M16 16v12"/></svg>Wild Rush <small>75 seconds</small></button>
-      <button data-go="continue" hidden>Continue family</button>
-      <div class="story-start"><button data-go="cell">Begin as a cell</button><button data-go="shore">Start on shore</button></div>
+      <button class="sun" data-go="continue" hidden>Continue family</button>
+      <button class="sun" data-go="shore">Start on shore</button>
+      <button data-go="cell">Begin as a cell</button>
       <div class="sub"><button data-go="help">How to play</button><span>·</span><button data-go="settings">Settings</button></div>
     </div>
     <div id="loading" role="status">Waking the coast…</div>
   </div>
-  <div id="insignia">TIDEKIN &nbsp; / &nbsp; WEB EDITION &nbsp; · &nbsp; 0.19</div>
+  <div id="insignia">TIDEKIN &nbsp; / &nbsp; WEB EDITION &nbsp; · &nbsp; 0.20</div>
 </section>
 <div id="toolbar"><button data-go="full" aria-label="Fullscreen" title="Fullscreen"><svg viewBox="0 0 24 24"><path d="M9 4H4V9M15 4H20V9M20 15V20H15M9 20H4V15"/></svg></button><button data-go="pause" aria-label="Pause" title="Pause" hidden><svg viewBox="0 0 24 24"><path d="M9 5V19M15 5V19"/></svg></button></div>
 <section id="hud" hidden>
-  <div id="stats"><button id="lantern" data-go="lantern" hidden>Lantern call</button><div id="area"></div><div id="health" class="bar"><i></i></div><div id="breath" class="bar"><i></i></div><div id="gen"></div></div>
-  <div id="objective"><div class="row"><b id="chapter"></b><strong id="count"></strong></div><div id="hint"></div><div class="bar" id="pulse" hidden><i></i></div></div>
+  <div id="stats"><button id="lantern" data-go="lantern" hidden>Call Pip</button><div aria-label="Health" id="health" class="bar"><i></i></div><div aria-label="Breath" id="breath" class="bar"><i></i></div></div>
+  <div id="objective"><div class="row"><b id="chapter"></b><strong id="count"></strong></div><div id="hint"></div></div>
   <div id="nav"><span id="bearing">➤</span><span id="meters"></span></div>
-  <div id="target" hidden><b id="targetname"></b><div class="bar"><i></i></div></div>
-  <div id="rushStats" hidden><b id="rushScore"></b><span id="chain"></span><i></i></div>
+  <div id="target" role="status" hidden></div>
   <div id="vignette"></div>
-  <div id="dashbar" hidden><span id="dashText">Dash</span><i></i></div>
   <div id="notice" role="status"></div>
   <div id="hudbuttons"><button data-go="map" title="Map (M)">Map</button><button data-go="help" title="Guide (H)">?</button></div>
   <div id="kb"></div><div id="stick"><div></div></div>
   <div id="moves"><button data-bind="guard">Brace</button><button data-bind="bite">Bite</button><button data-bind="speed">Run</button><button data-bind="act" class="sun" id="primary">Follow</button></div>
 </section>
 <div id="modal" hidden><section id="sheet" role="dialog" tabindex="-1" aria-labelledby="dialog-heading" aria-modal="true"><div id="body"></div></section></div>
-</main><script type="module" src="tidekin.js?v=19"></script>
+</main><script type="module" src="tidekin.js?v=20"></script>
 </body></html>

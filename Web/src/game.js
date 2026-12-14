@@ -5,12 +5,11 @@ import {cell} from './cell.js'
 import {orbit} from './orbit.js'
 import {groves} from './groves.js'
 import {trip} from './trips.js'
-import {gates,traits,village,ridges,limit,dist,dens,fresh,valid,goal,advance,award,deadline,land,completed,lesson,ready,adventureName,ridgeName,startEscape} from './campaign.js'
+import {gates,traits,village,ridges,limit,dist,dens,fresh,valid,goal,advance,award,risingTide,land,lesson,ready,adventureName,ridgeName,startEscape} from './campaign.js'
 import {button,chapters,guideText,journey,adventureList,prompt} from './journal.js'
 import {createHerd} from './herd.js'
-import {wildFamily,stepRush,closest,motion,dash,stepMotion,escapeSurge,nextWave,tideHit,rushObjective,powers,waves} from './rush.js'
+import {motion,bound,stepMotion,meal,share,crossing} from './movement.js'
 import {skirmish,scent} from './hunt.js'
-import {shoreline} from './shoreline.js'
 import {createEffects} from './juice.js'
 import {createScore} from './score.js'
 import {createPreview} from './preview.js'
@@ -22,23 +21,22 @@ const show=(id,on)=>{$(id).hidden=!on}
 const key='tidekin.coast.v1', config='tidekin.settings'
 function read(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}}
 function write(k,data){try{localStorage.setItem(k,JSON.stringify(data));return true}catch{return false}}
-const opt={sound:true,music:true,quality:1,reverse:false,sensitivity:1,...read(config)}
+const opt={sound:true,music:true,guidance:0,quality:1,reverse:false,sensitivity:1,...read(config)}
 let s=fresh(),saved=read(key),mode='title',page='',elapsed=0,saveIn=0,noticeTime=0,run=null,field=null
-let renderer,camera,island,garden,scene,guide,hero,partner,pip,beasts,shells,updateHerd
-let facing=0,tilt=.31,zoom=5,anim='',animTime=0,warden=0,song=0,stepDelay=0
-let lamps,celebrate=0,action=motion(),nearHunter=false,effects,course,score,preview,chosen='',comparing=false
+let renderer,camera,island,garden,scene,hero,partner,pip,beasts,shells,updateHerd
+let facing=0,tilt=.31,zoom=5,anim='',animTime=0,warden=0,feeding=null,orient=0,gather=0,watch=0,sharing=0,stepDelay=0
+let lookout=0,lamps,action=motion(),nearHunter=false,effects,score,preview,chosen='',comparing=false
 function cue(id){if(opt.sound)score?.cue(id)}
-function signal(id,p){if(id==='victory')celebrate=2.45;effects.burst(id,p);cue(id)}
+function signal(id,p){effects.burst(id,p);cue(id)}
 function audio(){
- const high=s.rush?.clock<15||s.route&&s.remaining<14
- const mood=page||mode==='title'||document.hidden||!opt.music?'quiet':high?'urgent':nearHunter||s.rush?.started||s.route?'chase':'calm'
+ const mood=(page&&page!=='win')||mode==='title'||document.hidden||!opt.music?'quiet':nearHunter?'chase':s.route?'urgent':'calm'
  score?.update(mood,opt.sound)
 }
-let ctx,backPage='',down={},press={},pointer=null,stick=null,joy=[0,0],last=0
+let ctx,backPage='',down={},press={},pointer=null,stick=null,joy=[0,0],last=0,lastRun=-Infinity
 const turn=(a,b,u)=>a+atan2(sin(b-a),cos(b-a))*u
 function notify(msg,time=3.5){put('notice',msg);noticeTime=time}
 function save(){
-  if(mode!=='shore'||s.hp<=0||s.rush)return
+  if(mode!=='shore'||s.hp<=0)return
   saved=JSON.parse(JSON.stringify(s))
   if(!write(key,saved)) notify('Storage unavailable. Keep this tab open to continue.')
   saveIn=5
@@ -47,20 +45,9 @@ function unlock(){
   if(!ctx && window.AudioContext){ctx=new AudioContext();score=createScore(ctx);audio()}
   if(ctx?.state==='suspended')ctx.resume()
 }
-function chime(notes,amp=.045,span=.3){
-  if(!opt.sound||!ctx||ctx.state!=='running')return
-  notes.forEach((hz,i)=>{
-    const a=ctx.createOscillator(),g=ctx.createGain(),start=ctx.currentTime+i*.105
-    a.type=hz<140?'triangle':'sine';a.frequency.setValueAtTime(hz,start)
-    a.frequency.exponentialRampToValueAtTime(hz*(hz<140?.49:1.012),start+span)
-    g.gain.setValueAtTime(0,start);g.gain.linearRampToValueAtTime(amp,start+.022)
-    g.gain.exponentialRampToValueAtTime(.0001,start+span)
-    a.connect(g);g.connect(ctx.destination);a.start(start);a.stop(start+span+.02)
-  })
-}
 const touch=matchMedia('(pointer:coarse)')
 function onTouch(){return touch.matches||innerWidth<=850}
-function resetInput(){down={};press={};pointer=stick=null;joy=[0,0];$('stick').firstElementChild.style.transform=''}
+function resetInput(){lastRun=-Infinity;down={};press={};pointer=stick=null;joy=[0,0];$('stick').firstElementChild.style.transform=''}
 function lockMenus(open){
  for(const id of ['splash','toolbar','hud'])$(id).inert=open
 }
@@ -73,10 +60,13 @@ function modal(id,title,content){
   $('sheet').scrollTop=0
   $('sheet').focus({preventScroll:true})
 }
-function dismiss(){if(page==='evolve'&&preview)preview.reset();comparing=false;lockMenus(false);page='';show('modal',false);resetInput()}
+function dismiss(){
+ if(page==='win'){show('hud',true);show('toolbar',true);$('modal').classList.remove('outlook')}
+ if(page==='evolve'&&preview)preview.reset()
+ comparing=false;lockMenus(false);page='';show('modal',false);resetInput()
+}
 function info(){
  backPage=page
- if(s.rush){modal('help','Wild Rush',rushHelp());return}
  modal('help','How to play',guideText(mode==='title'&&valid(saved)?saved:s,mode,garden.fruit))
 }
 function settings(){
@@ -84,7 +74,8 @@ function settings(){
  modal('settings','Settings',
  button('full','Fullscreen <span>'+(document.fullscreenElement?'Exit':'Enter')+'</span>')+
  button('sound','Sound <span>'+(opt.sound?'On':'Off')+'</span>')+
- button('music','Music <span>'+(opt.music?'On':'Off')+'</span>')+
+ button('music','Coast ambience <span>'+(opt.music?'On':'Off')+'</span>')+
+ button('guidance','Trail hints <span>'+['Brief','Always','On request'][opt.guidance]+'</span>')+
  button('quality','Graphics <span>'+['Low','Balanced','High'][opt.quality]+'</span>')+
  button('reverse','Invert vertical look <span>'+(opt.reverse?'On':'Off')+'</span>')+
  button('sense','Look sensitivity <span>'+Math.round(opt.sensitivity*100)+'%</span>')+
@@ -92,51 +83,44 @@ function settings(){
 }
 function pause(){
  if(mode==='title'||page)return
- if(s.rush){
-    modal('pause','Wild Rush',button('close','Resume','',true)+button('help','How to play')+button('settings','Settings')+button(s.rush.king?'king':'normal','Restart run')+button('title','Leave run'))
-    return
- }
  save()
  modal('pause','Game paused',(mode==='shore'?'<p>'+journey(s,garden.fruit)+'</p>':'')+button('close','Resume','',true)+
  (mode==='shore'?(s.route?button('rest','Return to the pond'):button('map','Map & adventures')):(mode!=='cell'?button('leave','Return to shore') :''))+
  button('help','How to play')+button('settings','Settings')+button('title','Return to title'))
 }
 function map(){
- if(s.rush)return
- if(mode!=='shore'||s.route){if(s.route)notify('Finish the escape or use Pause to rest.');return}
+ if(mode!=='shore')return
  const target=goal(s,garden.fruit)
- const story=s.won?button('ending','Story complete','View your rescue and family record',true):
+ const story=s.route?button('close','Continue to '+ridgeName(s.route),'Follow the high ground and call Pip on the ridge.',true):s.won?button('ending','Story complete','Remember the crossing',true):
     button('main',s.track==='star'?'Return to the family story':'Follow the family story',journey(s,garden.fruit),true)
  modal('map','Your coast','<div class="atlas"><div>'+story+chapters(s)+
    '<canvas id="chart" width="760" height="422" aria-label="Island map"></canvas></div><div>'+
-   adventureList(s)+'</div></div>'+button('close','Back to shore'))
+   (s.route?'<p>The low trails are flooding. Pip can swim. Stay close on the crossing.</p>':adventureList(s))+'</div></div>'+button('close','Back to shore'))
  const c=$('chart').getContext('2d')
  c.save();c.translate(380,210)
  for(let z=-72;z<72;z++)for(let x=-72;x<72;x++){
    const y=ground(x,z)
    if(hypot(x,z)>70)continue
-   c.fillStyle=y<0?'#166682':y<.5?'#c6b682':y<3?'#397565':y<6?'#50816e':'#a7b397';c.fillRect(x*2.78,z*2.78,3,3)
+   c.fillStyle=y<s.tide*3?'#166682':y<s.tide*3+.5?'#c6b682':y<3?'#397565':y<6?'#50816e':'#a7b397';c.fillRect(x*2.78,z*2.78,3,3)
  }
  c.textBaseline='middle';c.font='600 28px system-ui'
  function pin(p,name,color,dir=1){const [x,y]=p.map(a=>a*2.78);c.beginPath();c.arc(x,y,9,0,PI*2);c.fillStyle=color;c.fill();c.textAlign=dir===1?'left':'right';c.strokeStyle='#09282b';c.lineWidth=5;c.strokeText(name,x+dir*15,y);c.fillText(name,x+dir*15,y)}
  pin([0,-38],'Starfall','#e3c5ed');pin(village,'Village','#faf0bc');pin(ridges.east,'Dawn Spires','#fff3cc');pin(ridges.west,'Moonwood','#fff3cc',-1)
- if(target)pin(target[0],'Goal','#ffd062')
+ if(target&&!s.route&&target[0]!==village)pin(target[0],target[2]==='Feed'?'Sunfruit':target[2],'#ffd062')
  pin(s.pos,'You','#acfdec',-1);c.restore()
 }
 function evolve(){
  save()
- const r=s.rush
  const id=s.meals>=3||s.huntMedal?'':lesson(s)
  const reward=id?(id==='star'?'Lantern call':traits[gates[id].reward][0]):''
- const intro=r?waves[r.stage]+' cleared · '+Math.ceil(r.clock)+'s left':
-   s.huntMedal?'Bankstalker defeated':id?adventureName(id)+' complete · '+reward+' earned':'Pip ate three sunfruit'
+ const intro=id?adventureName(id)+' · '+reward:s.huntMedal?'A trait from an earlier season':'Pip has grown. Choose a trait to pass on.'
  const choices=Object.keys(traits).filter(k=>s.rank[k]<3)
- chosen=choices[s.gen===1?0:choices.indexOf('wings')>=0?choices.indexOf('wings'):0]
+ chosen=choices.find(k=>!s.rank[k])||choices[0]
  comparing=false
- modal('evolve',r?'Adapt for '+(r.stage===2?'the sprint':waves[r.stage+1]):'Generation '+(s.gen+1)+' of 4',
+ modal('evolve','Generation '+(s.gen+1)+' of 4',
   '<div class="growView"><div><canvas id="creature" aria-label="Drag to turn your creature"></canvas>'+
   '<div class="compare"><span>'+intro+'</span><button id="compare">Hold to compare</button></div></div>'+
-  '<div class="traits">'+choices.map((k,i)=>button('pick-'+k,(onTouch()?'':(i+1)+' · ')+traits[k][0]+' <span>'+s.rank[k]+' → '+(s.rank[k]+1)+'</span>',powers[k][1])).join('')+
+  '<div class="traits">'+choices.map(k=>button('pick-'+k,traits[k][0],traits[k][1])).join('')+
   button('inherit','Evolve','',true)+'</div></div>')
  pick(chosen)
  $('compare').onpointerdown=e=>{e.currentTarget.setPointerCapture(e.pointerId);comparing=true}
@@ -147,92 +131,69 @@ function evolve(){
 function pick(id){
  chosen=id
  for(const b of all('.traits [data-go^="pick-"]'))b.setAttribute('aria-pressed',String(b.dataset.go==='pick-'+id))
- document.querySelector('[data-go="inherit"]').textContent='Evolve · '+traits[id][0]
-}
-const recordKey='tidekin.rush.high'
-function record(king=false){
- const v=read(king?'tidekin.rush.king':recordKey)
- return typeof v==='number'&&Number.isFinite(v)?v:0
-}
-function selectTide(){
- modal('tides','Which tide?',button('normal','Wild Rush <span>75s</span>','Personal best · '+record().toLocaleString(),true)+
-   button('king','King Tide <span>45s</span>',(record(true)?'Best '+record(true).toLocaleString()+' · ':'')+'Moonlight, faster hunters and a shorter streak window.')+
-   button('close','Back'))
-}
-function wild(king=false){
- s=wildFamily(Math.random()*PI*2,king);warden=song=0
- shore()
- notify(onTouch()?'Steer with the stick. Run through 12 pearls, then get home.':'Grab 12 pearls and race home. The clock starts when you move.',5)
-}
-function results(why){
- const r=s.rush
- if(page==='result')return
- r.finished=why
- const won=why==='win',old=record(r.king)
- const best=won&&r.score>old&&write(r.king?'tidekin.rush.king':recordKey,r.score)
- if(won)signal('victory',s.pos)
- else cue('miss')
- const title=won?'Pip made it home':why==='timeout'?'The tide caught you':'The pack caught you'
- modal('result',title,'<div class="runscore"><strong>'+r.score.toLocaleString()+'</strong> points <span>'+
-  (best?'New best!':old?'Best '+old.toLocaleString():r.king?'King Tide':'Wild Rush')+'</span></div>'+
-  '<div class="runfacts"><b>'+r.total+'/12<small>Pearls</small></b><b>×'+r.best+'<small>Best streak</small></b><b>'+s.kills+'<small>Hunters</small></b><b>'+r.perfect+'<small>Waves dodged</small></b></div>'+
-  '<p>'+(won?'You banked '+r.bonus+' extra points for time and health.'+(r.king?' You beat King Tide.':!old?' King Tide unlocked!':''):
-   why==='timeout'?'Dash through groups of pearls. Follow the arrow to the closest one.':'When a hunter crouches, dash through it or brace just before it pounces.')+'</p>'+
-  button(r.king?'king':'normal','Run again','Your story save stays safe.',true)+
-  (!r.king&&(won||record())?button('king','King Tide · 45 seconds','Tougher hunters under moonlight.'):'' )+button('title','Return to title'))
-}
-function rushHelp(){
- return '<p><strong>Bring Pip home in '+(s.rush.king?45:75)+' seconds.</strong> Collect three gold pearls on the beach, four blue in the pool and five pink on the far bank. Run into the green beacon to finish. The clock pauses while you evolve.</p>'+
- '<p><strong>Move</strong> with WASD, arrows or the stick. Run through pearls to collect them. Follow the compass to the closest one. Hold Shift or Run to sprint.</p>'+
- '<p><strong>Dash</strong> with Space or Dash. Pass through a hunter to hit it. Brace as the red stripe fills to counter and refresh your dash. Dash or hold Brace through a wave.</p>'+
- '<p><strong>Score.</strong> Pick up another pearl or land a charge within '+(s.rush.king?'3.75':'five')+' seconds to grow the multiplier up to ×8. Unblocked hits break it. Only successful escapes set a record.</p>'+button('back','Got it','',true)
+ document.querySelector('[data-go="inherit"]').textContent='Pass on '+traits[id][0].toLowerCase()
 }
 function ending(){
- const where=s.finish?' at '+ridgeName(s.finish):''
- modal('win','Above the tide','<div class="nextstep"><strong>Story complete</strong><p>You called Pip to safety'+where+'. The waters receded and your family survived.</p></div>'+
-   chapters(s)+'<p>Escape time <strong>'+s.best.toFixed(1)+' s</strong> · Hunters defeated <strong>'+s.kills+'</strong> · Adventures <strong>'+completed(s).length+' / 4</strong></p>'+
-   button('title','Finish & return to title','Your completed story is saved.',true)+button('roam','Explore freely','No timer or required quests.'))
+ const refuge=ridgeName(s.finish||'east')
+ lookout=0
+ effects.reset()
+ show('hud',false);show('toolbar',false)
+ $('modal').classList.add('outlook')
+ modal('win','Above the tide','<p>The low paths lie underwater. Here at '+refuge+', Pip answers your call. Your family is safe.</p><div class="grid">'+
+   button('title','Finish the story','',true)+button('roam','Explore the coast')+'</div>')
+}
+// Frame the reunion on the chosen ridge without changing the saved position.
+function ridgeView(dt){
+ elapsed+=dt;lookout+=dt
+ const [x,z]=ridges[s.finish]||ridges.east
+ const out=atan2(-x,38-z), side=out+PI/2
+ const dx=sin(side),dz=cos(side)
+ for(const [a,d,yaw,k] of [[partner,-2.06,.19,.92],[hero,0,.39,1],[pip,1.51,-.67,.58]]){
+   a.root.visible=true
+   a.root.rotation.set(0,out+yaw,0)
+   a.root.scale.setScalar(k)
+   place(a,[x+dx*d,z+dz*d])
+   a.update(dt,(a===hero&&lookout<.94||a===pip&&lookout>.78&&lookout<1.91)?'sing':'idle',s.rank,elapsed+d)
+ }
+ for(const a of [...beasts,...shells])a.root.visible=false
+ const portrait=camera.aspect<.85
+ const distance=max(5.5,6/camera.aspect)+.85*(1-Math.exp(-lookout*.39))
+ const angle=out+(x<0?.63:-.16)+.06*sin(lookout*.18)
+ const high=ground(x,z)
+ camera.position.set(x-sin(angle)*distance,high+distance*.41,z-cos(angle)*distance)
+ camera.lookAt(x,high+(portrait?-1.74:-.01),z)
+ daylight(1);garden.update(elapsed,{...s,tide:1})
+ renderShore()
 }
 function afterAdventure(id,first){
  if(ready(s)){evolve();return}
  const gift=id==='star'?'Lantern call':traits[gates[id].reward][0]
- modal('reward',adventureName(id)+' complete','<div class="nextstep"><strong>'+completed(s).length+' of 4 adventures complete</strong><p>'+
-    (first?gift+' unlocked.':'Replay finished. You already earned this trait.')+'</p></div>'+
+ modal('reward',adventureName(id),'<p>'+(first?'Your family has learned '+gift.toLowerCase()+'.':'The family remembers this place.')+'</p>'+
     '<p>'+journey(s,garden.fruit)+'</p>'+button(s.won?'roam':'main',s.won?'Explore freely':'Follow the family story','',true)+button('map','View map'))
 }
 function challenge(){
- modal('escape','The Long Tide','<p>Choose high ground. Lead Pip to the marker and call the family together. You have <strong>'+deadline(s)+' seconds</strong> from the moment you choose. Reach the gold diamond and use Call to finish. Dash or brace through waves to avoid a two-second penalty.</p>'+
- button('east','Dawn Spires','Cross the red stone ridge.')+button('west','Moonwood','Climb the forest trail.')+button('close','Choose later'))
+ modal('escape','The Long Tide','<p>From the watchtower you see the tide turning. The low paths will flood first. Lead Pip to either ridge, then call your family together. You can swim if the water overtakes you.</p>'+
+ button('east','Dawn Spires','A low crossing by the red stone ridge. A good route for swimmers.')+button('west','Moonwood','The higher forest trail stays dry longer.')+button('close','Stay in the village'))
 }
 function switchMode(next){
- mode=next;dismiss();action=motion();nearHunter=false
- effects.reset();course.hide();garden.group.visible=!s.rush
- $('game').classList.toggle('wild',!!s.rush)
- const night=!!s.rush?.king
- lamps.sky.color.set(night?0x9eb4ff:0xfffaf4)
- lamps.sky.groundColor.set(night?0x504890:0xacc4b2)
- lamps.sky.intensity=night?.76:1.83
- lamps.star.color.set(night?0x99dafe:0xffefc8)
- lamps.star.intensity=night?1.29:2.36
- lamps.aura.visible=night
- $('count').classList.remove('lastCall')
- show('rushStats',!!s.rush)
- show('dashbar',next==='shore')
+ mode=next;dismiss();action=motion();nearHunter=false;feeding=null
+ gather=watch=sharing=0;orient=next==='shore'&&opt.guidance!==2?9:0
+ effects.reset()
  $('vignette').style.opacity='0'
  camera.fov=49;camera.updateProjectionMatrix()
  show('splash',next==='title');show('hud',next!=='title')
  const film=next==='cell'||next==='orbit', coast=next==='shore'
- show('sea',!film);show('micro',film);show('stats',coast);show('target',false);show('nav',coast)
- $('hudbuttons').querySelector('[data-go="map"]').hidden=!coast||!!s.rush
+ show('sea',!film);show('micro',film);show('stats',coast);show('target',false);show('nav',false);show('objective',true);show('kb',true)
+ $('hudbuttons').querySelector('[data-go="map"]').hidden=!coast
  document.querySelector('[data-go="pause"]').hidden=next==='title'
  $('moves').classList.toggle('single',!coast)
  for(const b of all('#moves button:not(#primary)'))b.hidden=!coast
- show('primary',true);show('pulse',false);notify('',0);animTime=0
+ show('primary',true);notify('',0);animTime=0
  if(next==='title'){
    const resume=document.querySelector('[data-go="continue"]')
    resume.hidden=!valid(saved)
    resume.textContent=saved?.won&&!saved.track?'View completed story':'Continue family'
-   $('rush').querySelector('small').textContent=record()?'Best '+record().toLocaleString():'75 seconds'
+   document.querySelector('[data-go="shore"]').classList.toggle('sun',resume.hidden)
  }
 }
 function shore(reset=true){
@@ -257,19 +218,20 @@ function begin(id){
  if(id==='continue'){
    if(!valid(saved))return
    s=JSON.parse(JSON.stringify(saved))
-   if(s.won){s.route='';s.remaining=s.tide=0}
+   if(s.won){s.route='';s.tide=0}
+   warden=0
    if(s.star===3||s.route)s.track=''
    shore()
    if(s.won&&!s.track)ending()
-   else if(!page&&goal(s,garden.fruit))aim()
+   else if(!page&&opt.guidance!==2&&goal(s,garden.fruit))aim()
    return
  }
  if(valid(saved)&&page!=='replace'){
     modal('replace','Start a new family?', '<p>This replaces the family saved in this browser when you reach shore.</p>'+button('new-'+id,'Start again')+button('close','Keep my family','',true));return
  }
- s=fresh();warden=song=0
+ s=fresh();warden=0
  if(id==='cell'){switchMode(id);run=cell($('micro'))}
- else{shore();notify('Three evolutions unlock the village. Open Map to see your path.')}
+ else shore()
 }
 function expedition(id){
  s.track='';save();switchMode(id)
@@ -288,10 +250,7 @@ async function fullscreen(){
 function command(k){
  unlock()
  if(k==='full'){fullscreen();return}
- chime([434,640],.025,.15)
- if(k==='rush'){if(record())selectTide();else wild()}
- else if(k==='normal'||k==='king')wild(k==='king')
- else if(k.startsWith('pick-')&&page==='evolve')pick(k.slice(5))
+ if(k.startsWith('pick-')&&page==='evolve')pick(k.slice(5))
  else if(['cell','shore','continue'].includes(k))begin(k)
  else if(k.startsWith('new-'))begin(k.slice(4))
  else if(k==='pause')pause()
@@ -312,28 +271,24 @@ function command(k){
       button('map','Back to map','',true)+button('again-'+id,'Replay adventure'))
  }else if(k.startsWith('again-')&&s.trips.includes(k.slice(6)))expedition(k.slice(6))
  else if(gates[k]&&!s.trips.includes(k))expedition(k)
- else if(k==='retry'){s.route='';s.remaining=s.tide=0;s.pos=[0,35];s.hp=100;shore();challenge()}
- else if(k==='rest'){s.route='';s.remaining=s.tide=0;s.pos=[0,17];s.hp=s.breath=100;shore()}
- else if(ridges[k]&&startEscape(s,k)){dismiss();aim();save()}
+ else if(k==='orbit'&&s.towers===2&&!s.route)expedition('orbit')
+ else if(k==='rest'){s.route='';s.tide=0;s.pos=[0,17];s.hp=s.breath=100;shore()}
+ else if(ridges[k]&&startEscape(s,k)){dismiss();aim();cue('call');save()}
  else if(k==='inherit'&&page==='evolve'){
    if(advance(s,chosen)){
-     dismiss();signal('evolve',s.pos);warden=2.35;action.cool=0
-     if(s.rush){
-       nextWave(s)
-       notify(powers[chosen][0]+' · '+(s.rush.stage===3?'Race home to the green beacon!':waves[s.rush.stage]+' next.'))
-     }else{
-       aim();save()
-       if(ready(s))evolve()
-       else notify(powers[chosen][0]+' unlocked · '+(s.gen===4?'Build two towers.':(4-s.gen)+' more evolution'+(s.gen===3?'':'s')+' to unlock the village.'))
-     }
+     dismiss();signal('evolve',s.pos);warden=2.35
+     aim();save()
+     if(ready(s))evolve()
+     else if(s.gen===4)notify('Your family can now build watchtowers. Gather reeds by the village.')
    }
- }else if(['sound','music','reverse','quality','sense'].includes(k)){
+ }else if(['sound','music','reverse','quality','sense','guidance'].includes(k)){
    if(k==='sense')opt.sensitivity=opt.sensitivity>=1.5?.5:opt.sensitivity+.25
+   else if(k==='guidance'){opt.guidance=(opt.guidance+1)%3;orient=0}
    else opt[k]=k==='quality'?(opt[k]+1)%3:!opt[k]
    write(config,opt);audio();resize();settings()
  }
 }
-function aim(){const p=scan()?.[0];if(!p)return;facing=atan2(s.pos[0]-p[0],s.pos[1]-p[1]);tilt=.33}
+function aim(){orient=7;const p=scan()?.[0];if(!p)return;facing=atan2(s.pos[0]-p[0],s.pos[1]-p[1]);tilt=.33}
 function resize(){
  const w=innerWidth,h=innerHeight,ratio=min(devicePixelRatio,[.75,1.2,1.8][opt.quality],Math.sqrt(2400000/(w*h)))
  renderer.setPixelRatio(ratio);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()
@@ -342,9 +297,9 @@ function resize(){
 function lighting(sc){
  const sky=new T.HemisphereLight(0xfffaf4,0xacc4b2,1.83),star=new T.DirectionalLight(0xffefc8,2.36)
  star.position.set(24,44,20);sc.add(star,sky)
- if(sc===scene){const aura=new T.PointLight(0xffe4a7,43,9,2);sc.add(aura);lamps={sky,star,aura}}
+ if(sc===scene)lamps={sky,star}
 }
-function place(a,p,extra=0){a.root.position.set(p[0],max(ground(...p),s.tide*3-.37)+extra,p[1])}
+function place(a,p,extra=0){a.root.position.set(p[0],max(ground(...p),s.tide*3-.37*a.root.scale.x)+extra,p[1])}
 function next(p,x,z,cap=70){
  let a=p[0]+x,b=p[1]+z
  const scale=min(1,cap/max(.01,hypot(a,b)))
@@ -360,235 +315,261 @@ function shadow(a,r){
  const c=texture.getContext('2d'), fade=c.createRadialGradient(32,32,1,32,32,32)
  fade.addColorStop(0,'rgba(12,27,13,.72)');fade.addColorStop(.55,'rgba(12,27,13,.36)');fade.addColorStop(1,'rgba(12,27,13,0)')
  c.fillStyle=fade;c.fillRect(0,0,64,64)
- const mesh=new T.Mesh(new T.PlaneGeometry(2*r,2.6*r),new T.MeshBasicMaterial({map:new T.CanvasTexture(texture),transparent:true,depthWrite:false}))
- mesh.rotation.x=-PI/2;mesh.scale.set(.64,1,1);mesh.position.y=.063;a.root.add(mesh)
+ const mesh=new T.Mesh(new T.PlaneGeometry(2*r,2.6*r,6,8),new T.MeshBasicMaterial({map:new T.CanvasTexture(texture),transparent:true,depthWrite:false}))
+ mesh.rotation.x=-PI/2;mesh.scale.set(.64,1,1);a.root.add(mesh)
+ // Drape the shadow over the same ground triangles the feet stand on.
+ const points=mesh.geometry.attributes.position,local=new T.Matrix4()
+ mesh.updateMatrix()
+ a.shade=()=>{
+   if(!a.root.visible)return
+   a.root.updateMatrix()
+   const e=local.multiplyMatrices(a.root.matrix,mesh.matrix).elements
+   mesh.visible=e[9]>.2&&ground(e[12],e[14])>=s.tide*3-.03
+   if(!mesh.visible)return
+   for(let i=0;i<points.count;i++){
+     const x=points.getX(i),y=points.getY(i)
+     const h=ground(e[12]+x*e[0]+y*e[4],e[14]+x*e[2]+y*e[6])
+     points.setZ(i,(h+.023-e[13]-x*e[1]-y*e[5])/e[9])
+   }
+   points.needsUpdate=true
+ }
 }
-function follow(a,x,z,dt,scale,rank={}){
- const p=a.root.position,d=hypot(x-p.x,z-p.z),move=min(d,dt*(5+min(10,d)))
+function renderShore(){
+ hero.shade();pip.shade();partner.shade()
+ beasts.forEach(a=>a.shade());shells.forEach(a=>a.shade())
+ renderer.render(scene,camera)
+}
+function follow(a,x,z,dt,scale,rank,look=null){
+ const p=a.root.position,d=hypot(x-p.x,z-p.z)
+ const move=min(d,dt*min(11,1.25+d*2.4))
  const dx=(x-p.x)/(d||1),dz=(z-p.z)/(d||1)
+ const stepping=d>.18
  a.root.scale.setScalar(scale)
- if(d>.25){place(a,next([p.x,p.z],dx*move,dz*move));a.root.rotation.y=turn(a.root.rotation.y,atan2(dx,dz),min(1,dt*8))}
+ if(stepping)place(a,next([p.x,p.z],dx*move,dz*move))
  else place(a,[p.x,p.z])
- a.update(dt,d>2?'run':d>.25?'walk':'idle',rank,elapsed)
+ const eat=look&&hypot(look[0]-p.x,look[1]-p.z)<=1.85
+ if(stepping||eat){
+   const yaw=eat?atan2(look[0]-p.x,look[1]-p.z):atan2(dx,dz)
+   a.root.rotation.y=turn(a.root.rotation.y,yaw,1-Math.exp(-dt*7))
+ }
+ const afloat=ground(p.x,p.z)<s.tide*3-.31
+ a.update(dt,afloat?'swim':eat?'feed':d>1.75?'run':stepping?'walk':'idle',rank,elapsed+(a===pip?.71:1.39))
 }
-// Side trips start from the map. Passing a gate can never replace the
-// diamond, even when returning to exactly the same place after a trip.
-function scan(){return s.rush?[closest(s),'Wild Rush','Dash','']:goal(s,garden.fruit)}
+function scan(){return goal(s,garden.fruit)}
 function inReach(g){return !!g&&dist(s.pos,g[0])<=(g[2]==='Feed'?2.48:2.95)}
+function pipPosition(){const p=pip.root.position;return [p.x,p.z]}
 function invoke(g,close){
  if(!g){map();return}
- const [p,,act]=g
  if(!close){aim();return}
- animTime=.75;anim='feed'
+ const act=g[2]
+ orient=opt.guidance===2?0:6
  if(act==='Feed'){
-   const i=garden.fruit.indexOf(p)
-   if(i<0||s.eaten.includes(i))return
-   s.eaten.push(i);s.meals++;s.hp=min(100,s.hp+15)
-   signal('pickup',p)
-   if(s.meals===1&&scent(s))notify('A hunter caught your scent. Dodge it or defeat it to evolve.',4)
-   else notify('Pip ate a sunfruit  ·  '+s.meals+' of 3')
-   if(s.meals===3)evolve()
- }else if(act==='Sing'){
-   anim='sing'
-   if(Math.abs(song-.5)>.175){chime([210]);notify('Tap inside the green band.',1);return}
-   s.notes++;song=0;chime([490,646,785])
-   if(s.notes>=2+s.star){
-     s.notes=0;s.rank.star=++s.star;s.hp=100;warden=12
-     if(s.star===3){s.track='';save();afterAdventure('star',true);return}
-     notify(['Star feelers  ·  Find fruit from farther away','Amber fins  ·  Cheaper sprints','Lantern plume  ·  R calls the flock'][s.star-1])
-   }
- }else if(act==='Gather'){s.wood++;notify('Reeds gathered. Return to the village.');chime([380,590])}
- else if(act==='Build'){s.towers++;notify(s.towers===1?'First tower raised · Gather the second bundle.':'Both towers lit · Launch into orbit here.');chime([280,380,580,750])}
- else if(act==='Launch')expedition('orbit')
- else if(act==='Escape')challenge()
- else if(act==='Call'){
-   if(pip.root.position.distanceTo(hero.root.position)>5){notify('Wait for Pip to reach you.');return}
-   if(land(s)){save();guide.visible=false;signal('victory',s.pos);ending()}
+   feeding=meal(s,garden.fruit)
+   if(feeding)cue('call')
+   return
  }
+ animTime=.95;anim='feed'
+ if(act==='Sing'){
+   anim='sing';cue('call')
+   s.notes=0;s.rank.star=++s.star;s.hp=100;warden=12
+   if(s.star===3){s.track='';save();afterAdventure('star',true);return}
+   notify(s.star===1?'Star feelers stir in the wind.':'Amber fins let you run farther.')
+ }else if(act==='Gather'){
+   s.wood++;cue('feed');notify('Carry the reeds back to the village.')
+ }else if(act==='Build'){
+   s.towers++;cue('step')
+   notify(s.towers===1?'One more bundle for the tide mill.':'The watchtower looks out over both ridges.')
+ }else if(act==='Watch'){
+   animTime=0;watch=.001;facing=0;tilt=.32;notify('The birds are leaving the low ground.',3)
+ }else if(act==='Escape')challenge()
+ else if(act==='Call'){call();return}
  save()
 }
-function call(){if(s.star===3&&!s.ward){s.ward=24;warden=6;anim='sing';animTime=1.2;notify('Lantern call  ·  Family protected for 6 seconds');chime([510,730,984]);save()}}
-function impact(kind,h,dead,n){
+function call(){
+ if(feeding||watch||page)return
+ if(s.route&&inReach(scan())){
+   if(land(s,pipPosition())){cue('call');save();ending();return}
+   notify('Wait for Pip to reach you, then call again.')
+ }
+ if(gather>5)return
+ if(action.hesitate&&!action.waited)notify('Pip follows your voice.',1.5)
+ gather=6;anim='sing';animTime=1.12;cue('call')
+ if(s.star===3&&s.ward<=0){s.ward=24;warden=6;save()}
+}
+function impact(kind,h,dead){
  if(kind==='alert'){cue('alert');return}
  if(kind==='miss'||kind==='tired'){
    if(kind==='miss'){anim='bite';animTime=.44;action.bite=.38;cue(kind)}
-   if(!s.rush)notify(kind==='miss'?'Get closer to bite.':'Rest to recover breath.',1)
+   else notify('You need to catch your breath.',1.5)
    return
  }
  if(kind==='hurt'||kind==='block'){
-   signal('hurt',s.pos)
-   notify((kind==='block'?'Brace · ':'')+'−'+n+' health',.75)
+   feeding=null;signal('hurt',s.pos)
    return
  }
- if(kind==='gust'){effects.burst('counter',h.pos);return}
  if(kind==='bite'){anim='bite';animTime=.44}
  if(kind==='counter')signal('counter',s.pos)
  else signal('hit',h.pos)
- const bonus=n?' +'+n:''
- if(dead){notify('Bankstalker down!'+bonus,1.25);save()}
- else if(kind==='counter')notify('Counter! Dash recharged'+bonus,1.25)
- else if(kind==='dash')notify('Direct hit!'+bonus,.79)
+ if(dead)save()
 }
 function combat(dt,input){
- const victim=skirmish(s,action,dt,{...input,protected:warden>0},next,impact)
+ const victim=skirmish(s,action,dt,{...input,protected:warden>0||watch>0},next,impact)
  nearHunter=!!victim
  for(const [i,h] of s.hunters.entries()){
    const a=beasts[i],d=dist(h.pos,s.pos)
    a.root.visible=h.hp>0?d<36:h.death>0
    if(!a.root.visible)continue
    place(a,h.pos)
-   a.root.rotation.set(0,h.angle||0,h.hp?0:1.33*(1-h.death))
+   a.crouch??=0
+   a.crouch+=(Number(h.behavior==='crouch')-a.crouch)*(1-Math.exp(-dt*9))
+   a.root.rotation.set(.09*a.crouch,h.angle||0,h.hp?0:1.33*(1-h.death),'YXZ')
    a.root.scale.setScalar(1.13*(h.hp?1:limit(h.death*3)))
-   a.update(dt,h.action||'idle',{},elapsed)
+   a.root.scale.y*=1-.16*a.crouch
+   a.update(dt,h.action||'idle',{},elapsed+i*.47)
  }
  show('target',nearHunter)
- if(victim){
-   const windup=victim.attack>0,soon=windup&&victim.attack<=.5
-   put('targetname',windup?soon?'Brace now!':'Dodge the red stripe':victim.stun>0?'Stunned · Bite!':dist(victim.pos,s.pos)<3.05?'Bite!  ·  '+victim.hp+' HP':'Bankstalker  ·  '+victim.hp+' HP')
-   const bar=$('target').lastElementChild.firstElementChild
-   bar.style.background=windup?'#ffcc68':'#ff8965'
-   bar.style.width=(windup?100*(1-victim.attack/victim.delay):victim.hp)+'%'
- }
+ if(victim)put('target',victim.behavior==='crouch'?'The Bankstalker crouches.':victim.behavior==='recover'?'It pulls back.':'A Bankstalker is close.')
 }
-function rushStep(dt,input){
- const r=s.rush,out=stepRush(s,dt)
- if(out==='timeout'||out==='win'){results(out);return}
- if(out==='grow'||out==='pearl'){
-   signal('pickup',s.pos)
-   if(out==='grow'){evolve();return}
-   notify('+'+r.last+'  ·  ×'+r.streak,.65)
- }
- const wave=tideHit(s,action.boost>0||action.grace>.01&&action.dodging,input.guard)
- if(wave==='hurt'){signal('hurt',s.pos);notify('Wave hit · Dash or brace!',1.1)}
- else if(wave==='ride'){signal('counter',s.pos);notify('Wave rider  +'+r.last,1)}
-}
-function rushPanel(){
- const r=s.rush
- panel(...rushObjective(s,onTouch()),action.cool>0?action.cool.toFixed(1)+'s':'Dash')
- put('rushScore',r.score.toLocaleString())
- put('chain',r.streak?'×'+r.streak:'Score')
- $('rushStats').style.setProperty('--chain',r.chain*20+'%')
- $('count').classList.toggle('lastCall',r.clock<15)
- put('kb','WASD  Move    Space  Dash    Shift  Sprint    F  Bite    B  Brace    H  Help')
-}
-function coastal(dt,input){
- s.time+=dt;s.ward=max(0,s.ward-dt);warden=max(0,warden-dt);animTime=max(0,animTime-dt)
- if(s.route){
-   s.remaining=max(0,s.remaining-dt);s.tide=1-s.remaining/deadline(s)
-   if(!s.remaining){
-      modal('lost','The tide arrived','<p>Pip is safe at the village. Choose a ridge and try again. All your traits are intact.</p>'+button('retry','Try again','',true)+button('rest','Return to shore'));return
+function moveFamily(dt){
+ const [px,pz]=s.pos,dx=sin(s.heading),dz=cos(s.heading)
+ const close=gather||nearHunter
+ const offset=close?1.18:1.72,lead=close?-.88:feeding?0:.24+.42*sin(elapsed*.82)
+ follow(partner,px-1.42*dx+1.8*dz,pz-1.42*dz-1.8*dx,dt,.92,s.rank)
+ const pos=feeding?.side||[px+lead*dx-offset*dz,pz+lead*dz+offset*dx]
+ const wet=p=>ground(...p)<s.tide*3-.31
+ const state=crossing(s,action,dt,wet(s.pos),wet(pipPosition()),gather>0)
+ if(state==='listen'||state==='wait'){
+   if(state==='listen'){
+     cue('young')
+     notify('Pip hesitates at the water. '+(onTouch()?'Tap Call Pip.':'Press R to call.'),2.8)
+   }
+   const p=pipPosition()
+   place(pip,p)
+   pip.root.rotation.y=turn(pip.root.rotation.y,atan2(px-p[0],pz-p[1]),1-Math.exp(-8*dt))
+   pip.update(dt,'sing',s.rank,elapsed)
+ }else{
+   follow(pip,...pos,dt,.53+s.meals*.1,s.rank,feeding?.p)
+   if(state==='learned'){
+     cue('young')
+     if(!nearHunter)notify(s.route?'Pip paddles after you.':'Pip has learned to swim beside you.')
+     save()
    }
  }
- const r=s.rush
- let g=scan(),x=input.x,y=input.y
- if(g&&!r&&(down.ArrowUp||down.follow)&&!down.KeyW){
-    aim();x=0;y=dist(s.pos,g[0])<1.5?0:1
- }
- const mov=min(1,hypot(x,y)),swim=ground(...s.pos)<s.tide*3-.31
- if(r&&!r.started&&(mov>.08||input.dash||input.tap||input.bite)){
-   r.started=true;notify(r.king?'Keep a streak going. You have 3.75s between pickups.':'Keep a streak going. You have 5s between pickups.',2.7)
- }
- const fast=mov>.05&&input.speed&&s.breath>1&&!input.guard
- const dir=mov>.05?facing+atan2(x,-y):s.heading
- if(input.dash||r&&input.tap){
-   if(dash(action,s,dir)){
-     signal('dash',s.pos);animTime=0;action.dodging=true
-     if(s.rank.wings)effects.burst('counter',s.pos)
-   }
- }
- const inFlight=action.boost>0
- const lift=stepMotion(action,s,dt,next)
- if(action.grace<=0)action.dodging=false
- s.breath=limit(s.breath+dt*(fast?(-13+s.rank.legs+(s.rank.star>1?3:0)):input.guard?-4:14),0,100)
- if(mov>.05&&!inFlight){
-    const speed=(4.1+s.rank.legs*.54)*(swim?.64+.2*s.rank.fins:1)*(fast?1.62+s.rank.wings*.09:input.guard?.4:1)*mov
-    s.heading=turn(s.heading,dir,1-Math.exp(-13*dt))
-    s.pos=next(s.pos,dt*speed*sin(dir),dt*speed*cos(dir))
-    stepDelay-=dt
-    if(stepDelay<0){
-      stepDelay=fast?.21:.37
-      if(swim||fast)effects.burst('splash',s.pos)
-      chime([swim?149:70],.006,.13)
-    }
- }
- if(swim)s.hp=min(100,s.hp+dt*(1.5+s.rank.fins))
- if(r)rushStep(dt,input)
- else{
-   if(s.route){
-     const ride=escapeSurge(s,action.boost>0||input.guard&&s.breath>1||warden>0)
-     if(ride==='warning')notify(onTouch()?'Wave! Brace or tap Run.':'Wave! Brace or dash.',.55)
-     if(ride==='ride'){signal('counter',s.pos);notify('Wave rider · Breath restored!',1.1)}
-     if(ride==='delay'){signal('hurt',s.pos);notify('Swept back · −2 seconds',1.2)}
-   }
-   song=(song+dt/(1.75-s.star*.14))%1
-   g=scan()
-   if(input.tap)invoke(g,inReach(g))
-   if(input.call)call()
- }
- if(mode!=='shore'||page)return
- combat(dt,input)
- if(s.huntMedal&&!r&&s.hp){evolve();return}
- if(!s.hp&&r){results('down');return}
- if(!s.hp){modal('lost','Return to the pond','<p>Your family pulled you out of danger. Rest at the pond, then try a counter just before the next bite.</p>'+button('rest','Rejoin Pip','',true));return}
- const [px,pz]=s.pos
- hero.root.rotation.y=s.heading;place(hero,s.pos,lift)
- hero.update(dt,inFlight?(s.rank.wings?'glide':'jump'):animTime?anim:input.guard?'brace':swim?'swim':fast?'run':mov?'walk':'idle',s.rank,elapsed)
- const dx=sin(s.heading),dz=cos(s.heading)
- follow(partner,px-1.45*dx+1.75*dz,pz-1.45*dz-1.75*dx,dt,.92,s.rank)
- follow(pip,px-dx-1.55*dz,pz-dz+1.55*dx,dt,.53+s.meals*.1,s.rank)
  // Keep followers outside each other's trunk and shoulder disks through pivots.
  for(const [a,b,gap] of [[partner,hero,1.75],[pip,hero,1.38],[pip,partner,1.41]]){
    const u=a.root.position,v=b.root.position,d=hypot(u.x-v.x,u.z-v.z)
    if(d<gap)place(a,next([v.x,v.z],gap*(u.x-v.x)/(d||1),gap*(u.z-v.z)/(d||1)))
  }
- if(!r)garden.update(elapsed,s)
- if(r?.king)lamps.aura.position.set(px,hero.root.position.y+2.8,pz+1.4)
- island.update(elapsed,s.tide,r?.king)
- aimCamera(dt)
+ if(!feeding)return
+ const result=share(s,feeding,pipPosition(),dt,false)
+ if(result==='done'){
+   signal('feed',feeding.p);effects.burst('pickup',feeding.p)
+   feeding=null;orient=opt.guidance===2?0:5
+   const smelled=scent(s)
+   save()
+   if(ready(s)){evolve();return}
+   if(smelled)notify('A Bankstalker has picked up the scent. Move quietly or cross the pond.',4)
+ }else if(result==='stop')feeding=null
+}
+function coastal(dt,input){
+ s.time+=dt;s.ward=max(0,s.ward-dt);warden=max(0,warden-dt);animTime=max(0,animTime-dt)
+ orient=max(0,orient-dt);gather=max(0,gather-dt)
+ risingTide(s,dt)
+ if(watch){
+   watch+=dt
+   if(watch>=3.4){watch=0;s.charted=true;save();challenge();return}
+ }
+ let g=scan(),x=input.x,y=input.y
+ const assist=g&&(down.ArrowUp||down.follow)&&!down.KeyW
+ if(assist&&!watch&&!feeding){
+    aim();x=0;y=dist(s.pos,g[0])<1.6?0:1
+ }
+ if(feeding){
+   feeding.brake=(feeding.brake||0)+dt
+   if(assist||feeding.brake<.22){x=0;y=0}
+ }
+ if(watch){x=0;y=0;input={}}
+ const mov=min(1,hypot(x,y)),swim=ground(...s.pos)<s.tide*3-.31
+ if(feeding&&(mov>.08||input.guard||input.bite||input.jump))feeding=null
+ const fast=mov>.05&&input.speed&&s.breath>1&&!input.guard
+ const dir=mov>.05?facing+atan2(x,-y):s.heading
+ if(input.jump&&!swim&&!input.guard&&bound(action,s,dir,fast)){
+   signal('bound',s.pos);animTime=0
+ }
+ const inFlight=action.boost>0
+ const lift=stepMotion(action,s,dt,next)
+ if(!inFlight)s.breath=limit(s.breath+dt*(fast?(-13+s.rank.legs+(s.rank.star>1?3:0)):input.guard?-4:14),0,100)
+ if(mov>.05&&!inFlight){
+    const speed=(3.65+s.rank.legs*.54)*(swim?.64+.2*s.rank.fins:1)*(fast?1.7+s.rank.wings*.09:input.guard?.48:1)*mov
+    s.heading=turn(s.heading,dir,1-Math.exp(-10*dt))
+    s.pos=next(s.pos,dt*speed*sin(dir),dt*speed*cos(dir))
+    stepDelay-=dt
+    if(stepDelay<0){
+      stepDelay=fast?.23:input.guard?.52:.37
+      if(swim)signal('splash',s.pos)
+      else if(!input.guard){cue('step');if(fast)effects.burst('splash',s.pos)}
+    }
+ }else if(feeding)s.heading=turn(s.heading,feeding.a,1-Math.exp(-7*dt))
+ if(swim)s.hp=min(100,s.hp+dt*(1.5+s.rank.fins))
  g=scan()
- guide.visible=!!g&&!r;show('nav',!!g)
- const close=inReach(g)
- const singing=close&&g[2]==='Sing'
- show('pulse',singing)
- if(g){
-   const p=g[0],d=dist(s.pos,p)
-   guide.position.set(p[0],max(s.tide*3,ground(...p))+2.28+sin(elapsed*2.9)*.15,p[1])
-   guide.rotation.y=elapsed*1.3
-   if(singing)$('pulse').firstElementChild.style.left=(song*99)+'%'
-   if(!r)panel(...prompt(s,g,close,onTouch()),close?g[2]:'Follow')
-   const bearing=atan2(p[0]-px,-(p[1]-pz))+facing
+ if(input.tap&&!feeding&&!inFlight)invoke(g,inReach(g))
+ if(input.call)call()
+ if(mode!=='shore'||page)return
+ combat(dt,{...input,speed:fast,moving:mov>.05||inFlight,wading:swim,feeding:!!feeding})
+ if(!s.hp){modal('lost','Back to the pond','<p>Your family pulls you out of danger. Rest by the pond with Pip. Bankstalkers won’t follow you into deep water.</p>'+button('rest','Rejoin Pip','',true));return}
+ hero.root.rotation.y=s.heading;place(hero,s.pos,lift)
+ hero.update(dt,inFlight?(s.rank.wings?'glide':'jump'):feeding?'feed':animTime?anim:input.guard?'brace':swim?'swim':fast?'run':mov?'walk':'idle',s.rank,elapsed)
+ moveFamily(dt)
+ if(page)return
+ garden.update(elapsed,s)
+ daylight(s.tide)
+ aimCamera(dt)
+ shorePanel()
+ if((saveIn-=dt)<=0)save()
+}
+function daylight(tide){
+ const dusk=.12+.38*tide
+ lamps.sky.intensity=1.73-dusk*.54
+ lamps.star.intensity=2.08-dusk*.64
+ lamps.star.color.setRGB(1,.87-.21*dusk,.65-.18*dusk)
+ island.update(elapsed,tide,dusk)
+}
+function shorePanel(){
+ const g=scan(),close=inReach(g)
+ const hints=opt.guidance===1||orient>0
+ const guiding=!!g&&hints&&!feeding&&!watch&&!nearHunter
+ show('nav',guiding&&!close)
+ show('objective',!watch&&(guiding||close||!!feeding))
+ show('kb',!watch&&(hints||nearHunter||close))
+ if(feeding)panel('Sharing sunfruit','Stay close while Pip eats.','','Feed')
+ else if(g){
+   panel(...prompt(s,g,close,onTouch()),close?g[2]:'Follow')
+   const p=g[0],bearing=atan2(p[0]-s.pos[0],-(p[1]-s.pos[1]))+facing
    $('bearing').style.transform='rotate('+(bearing-PI/2)+'rad)'
-   put('meters',Math.round(d)+' m')
- }else panel('Story complete','Explore freely. Open Map for optional adventures.',completed(s).length+' / 4','Map')
- show('lantern',s.star===3);show('area',s.star!==3)
- $('lantern').disabled=s.ward>0
- put('lantern',s.ward>0?'Lantern · '+Math.ceil(s.ward)+'s':onTouch()?'Lantern call':'R · Lantern call')
- put('area',r?(r.king?'King Tide':'Wild Rush'):px>34?'Dawn Spires':px<-34?'Moonwood':pz<-25?'Starfall':pz>29?'The village':'Silt Basin')
+   put('meters',Math.round(dist(s.pos,p))+' m')
+ }else panel('','','','Map')
+ const lantern=s.star===3&&s.ward<=0
+ show('lantern',!watch)
+ $('lantern').disabled=gather>5||!!feeding
+ put('lantern',(onTouch()?'':'R · ')+(lantern?'Lantern call':'Call Pip'))
+ show('health',s.hp<99||nearHunter);show('breath',s.breath<97)
  $('health').firstElementChild.style.width=s.hp+'%';$('breath').firstElementChild.style.width=s.breath+'%'
- put('gen','Gen '+s.gen+'  ·  '+s.kills+' kills')
- $('vignette').style.opacity=String(action.flash>0?action.flash*3:s.hp<28?.19+.08*sin(s.time*4):0)
- const cd=action.cool
- put('dashText',cd>0?'Dash '+cd.toFixed(1)+'s':onTouch()?(r?'Dash ready':'Run · Dash'):'Space · Dash')
- $('dashbar').style.setProperty('--power',100*(1-limit(cd/(2.6-.42*s.rank.fins)))+'%')
- if(r)rushPanel()
- else put('kb','WASD  Move    Drag  Look    Shift  Sprint    '+(g?close?'E  '+g[2]:'↑  Follow':'Free roam')+'    F  Bite    M  Map    H  Help')
- if(!r&&(saveIn-=dt)<=0)save()
+ $('vignette').style.opacity=String(action.flash>0?action.flash*1.6:s.hp<28?.16:0)
+ put('kb',feeding?'Move to leave the fruit for later':nearHunter?'B  Brace    F  Bite    Shift  Run    Space  Bound':close?'E  '+g[2]+'     R  Call Pip     M  Map':'WASD  Move    Drag  Look    '+(g?'Q  Face goal    ↑  Follow    ':'')+'M  Map    H  Help')
 }
 function aimCamera(dt){
- const wide=action.boost>0?58:49
- camera.fov+=(wide-camera.fov)*(1-Math.exp(-11*dt))
- camera.updateProjectionMatrix()
- if(s.rush){
-   const p=hero.root.position
-   const d=camera.aspect<.9?15.5:11.8
-   const base=max(ground(...s.pos),s.tide*3-.37)+.42
-   camera.position.set(p.x+sin(facing)*d*.6,base+d*.82,p.z+cos(facing)*d*.6)
-   camera.lookAt(p.x,base,p.z)
-   return
- }
+ sharing+=(Number(!!feeding)-sharing)*(1-Math.exp(-dt*3))
+ const survey=limit(watch/2.9),rise=survey*survey*(3-2*survey)
+ const angle=facing+.6*sharing
  const center=hero.root.position.clone();center.y=max(ground(...s.pos),s.tide*3-.37)+.96
- const back=new V(sin(facing)*cos(tilt),sin(tilt),cos(facing)*cos(tilt))
- let arm=zoom*(camera.aspect<1?1.18:1)
+ center.y+=rise*9.5-.27*sharing
+ const portrait=limit((1-camera.aspect)*1.85)
+ const focus=limit(.23*portrait+.26*sharing)
+ center.x+=(pip.root.position.x-center.x)*focus
+ center.z+=(pip.root.position.z-center.z)*focus
+ center.z-=rise*8
+ const back=new V(sin(angle)*cos(tilt),sin(tilt),cos(angle)*cos(tilt))
+ let arm=(zoom-.42*sharing+6*rise)*max(1,min(2.04,.825/camera.aspect))
  for(let d=1.1;d<arm;d+=.32){
    const q=center.clone().addScaledVector(back,d),[a,b]=next([q.x,q.z],0,0,Infinity)
    if(ground(q.x,q.z)>q.y-.25||hypot(q.x-a,q.z-b)>.015){
@@ -596,6 +577,11 @@ function aimCamera(dt){
    }
  }
  camera.position.copy(center).addScaledVector(back,arm)
+ // Keep the horizontal clearance already measured and pivot above tight turns.
+ const safe=min(zoom,3.86)*max(1,min(1.5,.71/camera.aspect))
+ const lift=arm<safe?Math.sqrt(max(0,safe*safe-(arm*cos(tilt))**2))-arm*sin(tilt):0
+ action.lift=max(lift,(action.lift||0)*Math.exp(-dt*5))
+ camera.position.y+=action.lift
  camera.position.y=max(camera.position.y,ground(camera.position.x,camera.position.z)+.55,s.tide*3+.55)
  camera.lookAt(center)
 }
@@ -606,14 +592,19 @@ function heroShot(dt){
  const portrait=camera.aspect<.8,t=elapsed*.19
  const pos=[0,17];place(hero,pos)
  hero.root.rotation.set(0,-.93+.085*sin(t),0)
- hero.update(dt,'idle',{star:1,legs:1},elapsed)
+ hero.update(dt,'idle',{legs:1},elapsed)
+ pip.root.visible=true
+ pip.root.scale.setScalar(.49)
+ place(pip,[-1.16,18.22])
+ pip.root.rotation.set(0,1.98+.14*sin(t*2.7),0)
+ pip.update(dt,'idle',{},elapsed+.8)
  const c=hero.root.position.clone()
  c.y+=.54
- const radius=portrait?(innerHeight<650?3.68:2.95)/max(.38,camera.aspect):max(2.82,5.65/camera.aspect)
+ const radius=portrait?3.94/max(.38,camera.aspect):max(3.48,7.21/camera.aspect)
  camera.position.set(.21+.32*sin(t),c.y+.79,17+radius)
- camera.lookAt(c.x-(portrait?0:radius*camera.aspect*.189),c.y+(portrait?.04:0),17)
- garden.update(elapsed,{...s,eaten:[0,1,2,3,4]});island.update(elapsed,0)
- guide.visible=false;partner.root.visible=pip.root.visible=false
+ camera.lookAt(c.x-(portrait?.52:radius*camera.aspect*.22),c.y+(portrait?.04:0),17)
+ garden.update(elapsed,{...s,eaten:[0,1,2,3,4]});daylight(0)
+ partner.root.visible=false
  beasts.forEach(a=>a.root.visible=false)
 }
 function mini(dt,input){
@@ -622,9 +613,9 @@ function mini(dt,input){
  show('primary',!out.returning)
  put('kb',out.returning?'Returning to shore…':'WASD  Steer       Space  '+out.action+'       P  Pause')
  if(out.done){
-   const id=mode;chime([392,523,659,784])
-   if(id==='cell'){s=fresh();s.rank.fins=out.gifts>0?1:0;shore();notify('Welcome to shore! Feed Pip or try an adventure in Map.')}
-   else if(id==='orbit'){s.charted=true;shore();challenge()}
+   const id=mode
+   if(id==='cell'){s=fresh();s.rank.fins=out.gifts>0?1:0;shore();cue('call')}
+   else if(id==='orbit'){shore();notify('The Long Tide follows the eclipse.')}
    else{
       const first=award(s,id,out.seeds||0)
       shore()
@@ -638,21 +629,20 @@ function frame(ms){
    elapsed+=dt
    if((noticeTime-=dt)<=0)put('notice','')
    let input={x:limit(joy[0]+!!down.KeyD-!!down.KeyA+!!down.ArrowRight-!!down.ArrowLeft,-1,1),y:limit(joy[1]+!!down.KeyW-!!down.KeyS+!!down.ArrowUp-!!down.ArrowDown,-1,1),
-     tap:!!press.act,held:!!down.act,dash:!!press.dash||(!s.rush&&!!press.runTouch),bite:!!press.bite,guard:!!down.guard,speed:!!down.speed,call:!!press.KeyR,rank:s.rank}
+     tap:!!press.act,held:!!down.act,jump:!!press.jump,bite:!!press.bite,guard:!!down.guard,speed:!!down.speed,call:!!press.KeyR,rank:s.rank}
    press={}
-   guide.visible=mode==='shore'
    if(mode==='title')heroShot(dt)
    else if(mode==='shore')coastal(dt,input)
    else mini(dt,input)
    if(mode==='shore'||mode==='title'){
-     updateHerd(dt,elapsed,s.rush?'title':mode,s,camera,partner,pip)
+     updateHerd(dt,elapsed,mode,s,camera,partner,pip)
      if(mode==='shore'){
-       course.update(s,elapsed)
        effects.update(dt,s,action.boost>0)
      }
-     renderer.render(scene,camera)
+     renderShore()
    }else if(field)renderer.render(field,camera)
- }else if(page==='evolve'){
+ }else if(page==='win')ridgeView(dt)
+ else if(page==='evolve'){
    // Low-memory browsers may refuse a second WebGL context. The choices
    // still work with the main game renderer alone.
    if(preview!==false){
@@ -665,15 +655,13 @@ function frame(ms){
      }
    }
    if(preview===false){show('creature',false);show('compare',false)}
- }else if((page==='win'||page==='result')&&celebrate>0){
-   celebrate-=dt;effects.update(dt,s,false);renderer.render(scene,camera)
  }
  audio()
  requestAnimationFrame(frame)
 }
 function bind(){
  const keys={KeyE:'act',Enter:'act',Space:'act',KeyF:'bite',ShiftLeft:'speed',ShiftRight:'speed',KeyB:'guard'}
- const binding=key=>key==='Space'&&mode==='shore'?'dash':keys[key]||key
+ const binding=key=>key==='Space'&&mode==='shore'?'jump':keys[key]||key
  const push=k=>{if(!down[k])press[k]=true;down[k]=true}
  window.addEventListener('keydown',e=>{
    if(e.metaKey||e.ctrlKey||e.altKey||e.repeat)return
@@ -682,7 +670,7 @@ function bind(){
    if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','Enter'].includes(k)&&!page&&mode!=='title')e.preventDefault()
    if(k==='F2'){e.preventDefault();if(!page)settings();else if(page==='settings')dismiss();return}
    if(k==='Escape'||k==='KeyP'){
-     if(page){if(!['evolve','lost','win','result'].includes(page))dismiss()}
+     if(page){if(!['evolve','lost','win'].includes(page))dismiss()}
      else pause()
      return
    }
@@ -702,10 +690,10 @@ function bind(){
    }
    if(k==='KeyM')map()
    else if(k==='KeyH')info()
-   else if(k==='KeyQ'&&mode==='shore'&&!s.rush)aim()
+   else if(k==='KeyQ'&&mode==='shore')aim()
    else push(binding(k))
  })
- onkeyup=e=>{down[binding(e.code)]=false;if(e.code==='Space'){down.dash=down.act=false}}
+ onkeyup=e=>{down[binding(e.code)]=false;if(e.code==='Space'){down.jump=down.act=false}}
  onblur=()=>{resetInput();pause();audio()}
  document.addEventListener('visibilitychange',()=>{if(document.hidden){save();pause()}})
  window.addEventListener('pagehide',()=>{save();score?.stop()})
@@ -720,7 +708,10 @@ function bind(){
      if(b.dataset.bind){
         b.setPointerCapture(e.pointerId)
         if(b.id==='primary'&&mode==='shore'&&b.textContent==='Follow')down.follow=true
-        if(b.dataset.bind==='speed')press.runTouch=true
+        if(b.dataset.bind==='speed'){
+          if(e.timeStamp-lastRun<320){press.jump=true;lastRun=-Infinity}
+          else lastRun=e.timeStamp
+        }
         push(b.dataset.bind)
      }
      return
@@ -739,7 +730,7 @@ function bind(){
    if(pointer?.id!==e.pointerId)return
    const dx=e.clientX-pointer.x,dy=e.clientY-pointer.y
    pointer.x=e.clientX;pointer.y=e.clientY;pointer.d+=Math.abs(dx)+Math.abs(dy)
-   if(mode==='shore'&&!s.rush){
+   if(mode==='shore'&&!watch){
      facing-=dx*.006*opt.sensitivity
      tilt=limit(tilt+dy*.004*(opt.reverse?-1:1),-.08,1.03)
    }
@@ -762,14 +753,12 @@ async function start(){
  resize()
  scene=new T.Scene();scene.background=new T.Color(0xb7e3ea);scene.fog=new T.FogExp2(0xc1e0de,.016)
  lighting(scene);island=world(scene);garden=groves(scene,ground)
- course=shoreline(scene,ground);effects=createEffects(scene,ground)
+ effects=createEffects(scene,ground)
  await loadAnimals()
  hero=animal();partner=animal();pip=animal()
  beasts=dens.map(()=>animal('hunter'));shells=Array.from({length:3},()=>animal('shell'))
  updateHerd=createHerd(shells,island,place,dist)
  for(const a of [hero,pip,partner,...beasts,...shells]){scene.add(a.root);shadow(a,1.04)}
- guide=new T.Mesh(new T.OctahedronGeometry(.3),new T.MeshBasicMaterial({color:0xffdb69}))
- scene.add(guide)
  bind();switchMode('title')
  show('beginnings',true);show('loading',false)
  requestAnimationFrame(frame)

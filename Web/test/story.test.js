@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {advance, award, completed, deadline, fresh, gates, goal, land, lesson, ready, ridges, startEscape, storyStep, valid} from '../src/campaign.js'
+import {advance, award, completed, risingTide, fresh, gates, goal, land, lesson, ready, ridges, startEscape, storyStep, valid} from '../src/campaign.js'
 import {adventureList, chapters, prompt} from '../src/journal.js'
 
 const fruit=[[0,13],[6,15],[-4,10]]
@@ -61,7 +61,7 @@ test('Tracking Starfall survives a reload and stops at the last bloom',()=>{
  assert.ok(valid(again))
  const g=goal(again,fruit)
  assert.equal(g[2],'Sing')
- assert.match(prompt(again,g,true,true)[1],/3 \/ 4 notes/)
+ assert.match(prompt(again,g,true,true)[1],/Tap Sing/)
  again.star=3;again.notes=0
  assert.equal(goal(again,fruit)[2],'Feed')
  assert.equal(lesson(again),'star')
@@ -77,15 +77,21 @@ test('Escaping either ridge ends the story and clears all automatic objectives a
    assert.ok(startEscape(s,id))
    assert.equal(startEscape(s,id),false)
    s.pos=ridges[id]
-   s.remaining=0;assert.equal(land(s),false)
-   s.remaining=deadline(s)-12;assert.ok(land(s))
+   // Even at full flood a family can swim to the ridge and finish together.
+   s.remaining=0
+   risingTide(s,600)
+   assert.equal(s.tide,1)
+   assert.ok(valid(s))
+   assert.equal(land(s,[0,0]),false)
+   assert.equal(land(s),false)
+   assert.ok(land(s,s.pos))
    const again=JSON.parse(JSON.stringify(s))
    assert.ok(valid(again))
    assert.equal(again.finish,id)
    assert.equal(storyStep(again),4)
    assert.equal(goal(again,fruit),null)
    assert.equal(startEscape(again,'east'),false)
-   assert.equal(land(again),false)
+   assert.equal(land(again,again.pos),false)
    assert.equal(chapters(again).match(/class="done"/g).length,4)
    again.track='star'
    assert.equal(goal(again,fruit)[2],'Sing')

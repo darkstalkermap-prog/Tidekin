@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {award,goal,land,strike,valid,advance,fresh,deadline,nearest} from '../src/campaign.js'
+import {award,goal,land,strike,valid,advance,fresh,startEscape,risingTide,nearest} from '../src/campaign.js'
 
 test('Growing from cell to village and escaping with the next generation',()=>{
  for(const route of ['east','west']){
@@ -15,27 +15,27 @@ test('Growing from cell to village and escaping with the next generation',()=>{
    assert.equal(goal(s,fruit)[2],'Gather');s.wood++
    assert.equal(goal(s,fruit)[2],'Build');s.towers++
   }
-  assert.equal(goal(s,fruit)[2],'Launch');s.charted=true
+  assert.equal(goal(s,fruit)[2],'Watch');s.charted=true
   assert.equal(goal(s,fruit)[2],'Escape')
-  s.route=route;s.remaining=deadline(s)-21
-  assert.equal(land(s),false);s.pos=goal(s,fruit)[0]
-  assert.ok(land(s));assert.equal(s.best,21);assert.ok(valid(JSON.parse(JSON.stringify(s))))
+  assert.ok(startEscape(s,route));risingTide(s,21)
+  assert.equal(land(s,s.pos),false);s.pos=goal(s,fruit)[0]
+  assert.ok(land(s,s.pos));assert.equal(s.tide,0);assert.ok(valid(JSON.parse(JSON.stringify(s))))
  }
 })
-test('Killing a hunter gives a single reward and stays saved',()=>{
+test('Defeating a hunter stays saved without free healing or evolution',()=>{
  const s=fresh(),h=s.hunters[0]
  assert.equal(strike(s,h),0)
- s.pos=[16,13]
+ s.pos=[16,13];s.hp=61
  for(let i=0;i<3;i++)assert.equal(strike(s,h),1)
  assert.equal(strike(s,h),2);assert.equal(strike(s,h),0)
- assert.equal(s.kills,1)
+ assert.equal(s.kills,1);assert.equal(s.hp,61);assert.equal(s.gen,1)
  assert.equal(JSON.parse(JSON.stringify(s)).hunters[0].hp,0)
 })
 test('Expedition prizes apply once while seed records can improve',()=>{
- const s=fresh();const before=deadline(s)
+ const s=fresh()
  for(const id of ['reef','cloud','wind']) {assert.ok(award(s,id));assert.equal(award(s,id),false)}
  award(s,'cloud',3);assert.equal(s.rank.legs,1);assert.equal(s.seeds,3)
- assert.ok(deadline(s)>before)
+ assert.ok(s.rank.fins===1&&s.rank.wings===1)
 })
 test('Invalid save data cannot become a playable family',()=>{
  for(const item of [null,{}, {...fresh(),pos:[NaN,8]}, {...fresh(),hunters:[]}, {...fresh(),route:'bad'}])assert.equal(valid(item),false)

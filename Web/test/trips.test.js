@@ -42,19 +42,47 @@ test('Undertow presents three gardens and one final return, in order',()=>{
   assert.deepEqual([...actions],['Swim','Bloom','Return','Done'])
 })
 
-test('Windways never repeats a hoop and names the final rescue',()=>{
+test('Windways follows the flocks and closes the distance to the windray',()=>{
   const {stages,actions}=play('wind',({hint,action})=>({
     x:hint.includes('left')?-1:hint.includes('right')?1:0,
     held:action==='Lift',tap:action==='Free ray'
   }))
-  assert.deepEqual(stages,[...Array.from({length:6},(_,n)=>n+' / 6 hoops'),'Rescue','Complete'])
+  const distances=stages.slice(0,-2)
+  assert.ok(distances.length>80)
+  distances.forEach((value,i)=>{
+    assert.match(value,/^\d+ m to ray$/)
+    if(i)assert.ok(parseInt(value)<parseInt(distances[i-1]))
+  })
+  assert.deepEqual(stages.slice(-2),['Rescue','Complete'])
   assert.ok(actions.has('Free ray'))
+})
+
+test('Seabirds circle above the glider and keep clear of the camera',()=>{
+  const scene=new Scene(),camera=new PerspectiveCamera(49,9/16,.05,430)
+  const hero={root:new Group(),update(){}}
+  const glide=trip('wind',scene,camera,hero)
+  const bodies=scene.getObjectByName('Windways terns')
+  const eye=camera.position.clone(),bird=hero.root.position.clone()
+  let initial
+  for(let i=0;i<900;i++){
+    const state=glide.step(.05,{held:true})
+    if(state.returning)break
+    if(state.action==='Lift')assert.ok(bodies.count>0)
+    for(let j=0;j<bodies.count;j++){
+      bird.fromArray(bodies.instanceMatrix.array,j*16+12)
+      eye.copy(camera.position)
+      assert.ok(bird.distanceTo(eye)>1.8)
+      if(!i&&!j)initial=bird.clone()
+      if(i===10&&!j)assert.ok(bird.distanceTo(initial)>1)
+    }
+  }
+  scene.traverse(item=>assert.notEqual(item.geometry?.type,'TorusGeometry'))
 })
 
 test('Windways recovers from a missed approach without replaying the trip',()=>{
   let stalled=false
   play('wind',({hint},seconds)=>{
-    if(hint.includes('line up')) stalled=true
+    if(hint.includes('catch the updraft')) stalled=true
     return {x:seconds<2?1:0,held:seconds>=6}
   })
   assert.ok(stalled)

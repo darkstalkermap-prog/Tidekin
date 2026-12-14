@@ -1,131 +1,199 @@
 import {dens,dist,strike} from './campaign.js'
-import {points} from './rush.js'
+import {ground} from './world.js'
 
-const {min,max,hypot,atan2,sin,cos}=Math
+const {min,max,ceil,atan2,sin,cos}=Math
 const face=(p,q)=>atan2(q[0]-p[0],q[1]-p[1])
 const approach=(a,b,u)=>a+atan2(sin(b-a),cos(b-a))*u
+const point=p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)
+const timer=n=>Number.isFinite(n)?max(0,n):0
+const deep=(x,z)=>ground(x,z)<-.55
+const windup=1.05, flight=.31
 
-// Once the hunter crouches, the end of its charge no longer tracks the player.
-function crouch(h,s){
- const a=face(h.pos,s.pos)
- const d=dist(h.pos,s.pos)+1.08
- h.aim=[h.pos[0]+sin(a)*d,h.pos[1]+cos(a)*d]
- h.delay=s.rush?.king?.73:s.rush?.stage>=2?.86:1.08
- h.attack=h.delay
- h.angle=a
-}
-function stagger(h,n){
- h.stun=n;h.attack=h.lunge=0;h.cool=max(1,h.cool||0)
-}
-export function scent(s){
- if(s.rush||s.gen>=4||s.track||s.won)return false
- let best=Infinity,foe
- for(const h of s.hunters){
-   const d=dist(h.pos,s.pos)
-   if(h.hp>0&&d<best&&d<23){foe=h;best=d}
+// Test the full line, not just its endpoints. The same collision resolver
+// used for walking accounts for tree trunks, rocks and built structures.
+function clear(a,b,move){
+ const n=max(1,ceil(dist(a,b)/.34))
+ for(let i=1;i<=n;i++){
+   const dx=(b[0]-a[0])*i/n,dz=(b[1]-a[1])*i/n
+   const x=a[0]+dx,z=a[1]+dz
+   if(deep(x,z))return false
+   if(move){
+     const [u,v]=move(a,dx,dz)
+     if((x-u)**2+(z-v)**2>.0001)return false
+   }
  }
- if(!foe||foe.alert>0)return false
- foe.alert=14
  return true
 }
+function remember(h,p,seconds){
+ h.lastSeen=[...p]
+ h.alert=seconds
+}
+function forget(h){
+ h.alert=0
+ h.lastSeen=null
+}
+function cancel(h){
+ h.attack=h.lunge=0
+ h.aim=null
+}
 
-// The renderer consumes the pose, warning and impact events produced by this step.
+// Feeding leaves a smell at the meal, not a live fix on the family.
+export function scent(s){
+ if(s.route||s.hp<=0||deep(...s.pos))return false
+ let found=false
+ for(const h of s.hunters){
+   if(h.hp<=0||dist(h.pos,s.pos)>14||!clear(h.pos,s.pos))continue
+   remember(h,s.pos,5.5)
+   found=true
+ }
+ return found
+}
+
+function crouch(h,s){
+ const a=face(h.pos,s.pos),d=dist(h.pos,s.pos)+.95
+ h.aim=[h.pos[0]+sin(a)*d,h.pos[1]+cos(a)*d]
+ h.delay=h.attack=windup
+ h.angle=a
+ h.behavior='crouch'
+ h.action='brace'
+}
+
+// Older saves may contain an alert timer without a remembered position,
+// or an attack without a lane. Neither should start a blind charge.
+function prepare(h,dt){
+ h.action='idle'
+ h.behavior='idle'
+ h.death=max(0,timer(h.death)-dt)
+ h.cool=max(0,timer(h.cool)-dt)
+ h.stun=max(0,timer(h.stun)-dt)
+ h.alert=max(0,timer(h.alert)-dt)
+ if(!h.alert||!point(h.lastSeen)||dist(h.lastSeen,h.pos)>24)forget(h)
+ h.attack=timer(h.attack)
+ h.lunge=timer(h.lunge)
+ if(!point(h.aim)||dist(h.aim,h.pos)>6.5||h.attack>windup||h.lunge>flight)cancel(h)
+ else if(h.attack)h.delay=windup
+ if(!h.hp){cancel(h);forget(h)}
+}
+
+function follow(h,dest,speed,dt,move){
+ const d=dist(h.pos,dest)
+ if(d<.24)return
+ const a=face(h.pos,dest),step=min(d,dt*speed)
+ h.angle=approach(h.angle,a,min(1,dt*8))
+ // Turn along the bank if the shortest way back to the den crosses water.
+ const side=sin(a-face(h.pos,[0,0]))<0?-1:1
+ for(const offset of [0,side*.85,side*1.68,-side*1.68]){
+   const p=move(h.pos,sin(a+offset)*step,cos(a+offset)*step)
+   if(dist(p,h.pos)<step*.12)continue
+   if(deep(...p)&&!deep(...h.pos))continue
+   h.pos=p
+   h.action=speed>3?'run':'walk'
+   return
+ }
+}
+
 export function skirmish(s,m,dt,input,move,event){
  if(s.hp<=0)return null
- const r=s.rush
- let close=null,range=12,threat=null
- const guard=input.guard&&s.breath>2
- m.braced=guard?(m.braced||0)+dt:0
- m.bite=max(0,(m.bite||0)-dt)
- const hit=(h,kind)=>{
-   const result=strike(s,h,kind!=='bite')
+ const guard=input.guard&&s.breath>2&&!m.boost
+ m.braced=guard?timer(m.braced)+dt:0
+ m.bite=max(0,timer(m.bite)-dt)
+ m.recover=max(0,timer(m.recover)-dt)
+ const safe=s.route||input.protected
+ const hidden=deep(...s.pos)
+ const loud=input.moving&&input.speed&&!guard
+ const radius=loud?13:guard||!input.moving?4:input.wading?9:6.5
+ let close=null,range=Infinity,threat=null
+ if(input.feeding&&!safe)scent(s)
+ function hit(h,kind){
+   const before=h.hp
+   const result=strike(s,h,kind==='counter')
    if(!result)return
    if(kind==='bite'){
-     m.bite=.51;s.heading=face(s.pos,h.pos)
+     m.bite=.51
+     s.heading=face(s.pos,h.pos)
    }else{
-     stagger(h,kind==='counter'?1.6:.91)
-     if(kind==='counter'){m.cool=0;m.grace=.45;s.breath=min(100,s.breath+16)}
+     h.stun=1.55
+     h.behavior='recover'
+     m.recover=.45
    }
-   if(result===2){
-     h.death=1
-     stagger(h,0)
-     if(!r&&s.gen<4&&!s.track&&!s.won)s.huntMedal=true
-   }
-   const amount=result===2?180:kind==='counter'?100:kind==='dash'?55:0
-   const earned=amount?points(r,amount):0
-   event(kind,h,result===2,earned)
+   if(!h.hp){h.death=1;cancel(h);forget(h)}
+   else remember(h,s.pos,2.2)
+   event(kind,h,!h.hp,before-h.hp)
  }
  for(const [i,h] of s.hunters.entries()){
-   h.action='idle'
-   h.death=max(0,(h.death||0)-dt)
+   prepare(h,dt)
    if(h.hp<=0)continue
-   const gap=dist(h.pos,s.pos)
-   if(!Number.isFinite(h.angle))h.angle=face(h.pos,s.pos)
-   h.alert=max(0,(h.alert||0)-dt)
-   h.cool=max(0,h.cool-dt)
-   h.stun=max(0,(h.stun||0)-dt)
-   const near=!s.route&&!input.protected&&(r?
-      r.started&&gap<(r.king?17:12)+r.stage*2.3&&(r.king||i<=r.stage+1||r.stage>=2):
-      (h.alert>0||gap<9&&dist(h.pos,dens[i])<16))
-   if(!near){h.attack=h.lunge=0}
-   // A one-shot gust accompanies wind sails. A single dash can strike each foe once.
-   if(m.gust>0&&gap<m.gust){stagger(h,.9);event('gust',h)}
-   if(m.boost>0&&gap<=2.56&&!m.targets.has(i)){
-     m.targets.add(i);hit(h,'dash')
-     if(!h.hp)continue
-   }
-   if(gap<range&&!s.route){range=gap;close=h}
-   if(h.stun)continue
-   if(near&&h.attack>0&&h.aim){
+   const home=dens[i],gap=dist(h.pos,s.pos)
+   if(!Number.isFinite(h.angle))h.angle=face(h.pos,home)
+   const inTerritory=dist(home,h.pos)<18||gap<3.05
+   const visible=!safe&&!hidden&&inTerritory&&gap<=radius&&clear(h.pos,s.pos,move)
+   if(safe||!inTerritory)forget(h)
+   else if(visible)remember(h,s.pos,2.2)
+   if(safe||h.stun)cancel(h)
+   if(h.stun){
+     h.behavior='recover'
+   }else if(h.attack){
+     // The hunter commits to the announced landing point even if prey turns.
      h.attack=max(0,h.attack-dt)
      h.action='brace'
-     if(!h.attack){h.lunge=.29;h.length=dist(h.aim,h.pos)}
-     else if(!threat||h.attack<threat.attack)threat=h
-   }else if(near&&h.lunge>0){
-     const step=min(h.lunge,dt)*h.length/.29
-     h.lunge=max(0,h.lunge-dt)
+     h.behavior='crouch'
+     if(!h.attack)h.lunge=flight
+   }else if(h.lunge){
+     h.behavior='lunge'
      h.action='bite'
-     h.pos=move(h.pos,sin(h.angle)*step,cos(h.angle)*step)
-     if(dist(h.pos,s.pos)<2.45){
+     const f=min(1,dt/h.lunge),a=h.pos
+     const p=[a[0]+(h.aim[0]-a[0])*f,a[1]+(h.aim[1]-a[1])*f]
+     h.lunge=max(0,h.lunge-dt)
+     if(clear(a,p,move))h.pos=p
+     else h.lunge=0
+     if(!hidden&&dist(h.pos,s.pos)<2.3&&clear(h.pos,s.pos,move)){
        h.lunge=0
-       if(!m.grace){
-         if(guard&&m.braced<=.59)hit(h,'counter')
+       if(!m.recover){
+         if(guard&&m.braced<=.55)hit(h,'counter')
          else{
-           m.grace=.94;m.flash=.24
-           const lost=guard?4:max(7,(r?24:17)-3*s.rank.armor)
-           s.hp=max(0,s.hp-lost)
-           if(r&&!guard)r.streak=r.chain=0
+           m.recover=.94
+           m.flash=.24
+           const lost=min(s.hp,guard?4:max(7,17-3*s.rank.armor))
+           s.hp-=lost
            event(guard?'block':'hurt',h,false,lost)
            if(!s.hp)return null
          }
        }
      }
-     if(!h.lunge)h.cool=1.05
-   }else if(near&&gap<=4.9&&!h.cool){
-     crouch(h,s);event('alert',h);threat=h
-   }else{
-     const dest=near?s.pos:r?null:dens[i]
-     if(!dest)continue
-     const d=dist(h.pos,dest)
-     if(near||d>.35)h.angle=approach(h.angle,face(h.pos,dest),min(1,dt*10))
-     if(d>(near?2.28:.36)){
-       const v=min(d,dt*(near?(r?(r.king?4.26:3.5)+.49*r.stage:4.3):2.05))
-       h.pos=move(h.pos,sin(h.angle)*v,cos(h.angle)*v)
-       h.action=near?'run':'walk'
-     }
+     if(!h.lunge){h.cool=1.15;cancel(h)}
+   }else if(visible&&gap<=4.6&&!h.cool){
+     crouch(h,s)
+     event('alert',h)
+   }else if(visible){
+     const pursue=gap<5.25||loud
+     h.behavior=pursue?'pursue':'stalk'
+     if(gap>2.28)follow(h,s.pos,pursue?4.45:2.05,dt,move)
+   }else if(h.alert>0){
+     // After losing contact, investigate only the last sound or smell.
+     h.behavior='search'
+     follow(h,h.lastSeen,2.25,dt,move)
+   }else if(dist(h.pos,home)>.36){
+     h.behavior='return'
+     follow(h,home,1.85,dt,move)
+   }
+
+   if(!h.hp||safe||hidden)continue
+   const d=dist(h.pos,s.pos)
+   if(d<1.86&&!m.boost&&!h.attack&&!h.lunge){
+     const a=d===0?h.angle+Math.PI:face(s.pos,h.pos)
+     const p=move(h.pos,(1.86-d)*sin(a),(1.86-d)*cos(a))
+     if(!deep(...p))h.pos=p
+   }
+   if((h.attack||h.lunge)&&(!threat||h.attack<threat.attack))threat=h
+   if(d<range&&(d<=3.05||visible)&&clear(h.pos,s.pos,move)){
+     range=d
+     close=h
    }
  }
- m.gust=0
- if(input.bite&&!m.bite&&!m.boost){
+ if(input.bite&&!m.bite&&!m.boost&&!safe){
    if(!close||range>3.05)event('miss')
    else if(s.breath<10)event('tired')
    else hit(close,'bite')
  }
- for(const h of s.hunters){
-   const d=dist(h.pos,s.pos)
-   if(!h.hp||d>=1.86||m.boost)continue
-   const a=d===0?h.angle+Math.PI:face(s.pos,h.pos)
-   h.pos=move(h.pos,(1.86-d)*sin(a),(1.86-d)*cos(a))
- }
- return threat?.hp>0?threat:close?.hp>0&&dist(close.pos,s.pos)<8.2?close:null
+ return threat?.hp>0?threat:close?.hp>0?close:null
 }

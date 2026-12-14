@@ -75,23 +75,68 @@ class Shape {
   }
 }
 
+// Stems, leaves and fruit share the same local coordinates. A spent shrub
+// keeps the woody forks and the short pedicels that held its fruit.
 function sunfruit() {
-  const fruit=new Shape(), root=v()
-  fruit.bulb(root,[
-    [0,0,0xb05113],[.043,.122,0xed6312],[.17,.201,0xff9214],
-    [.32,.219,tint(0xffb825,1.46)],[.424,.174,tint(0xffda37,1.47)],[.455,.08,0xffef89],[.435,0,0xc86a0b]
-  ],18,6)
-  // A dark six-point calyx and soft highlights follow the ribs.
-  for (let k=0;k<6;k++) {
-    const a=k*tau/6
-    fruit.blade(v(0,.012,0),a,.16,.18,.053,-.05,0x2b512c,0x81aa38,.13,3)
-    const mark=radial(root,.236,a,.316)
-    fruit.face(radial(mark,.018,a+PI/2),radial(mark,-.021,a,.046),radial(mark,-.018,a+PI/2),0xfffbc0)
+  const bush=new Shape(), fruit=new Shape()
+  const base=v(0,-.085,0), fork=v(-.033,.225,.017), tip=v(.046,.558,-.014)
+  bush.pole(base,fork,.054,.042,0x4a3926,0x785137,7)
+  bush.pole(fork,tip,.043,.021,0x795134,0x738139,6)
+  function shoot(origin,a,reach,h,i) {
+    const end=radial(origin,reach,a,h)
+    bush.pole(origin,end,.017,.006,0x43532b,0x87923f,5)
+    for (let side=-1;side<=1;side+=2) {
+      const joint=origin.clone().lerp(end,side<0?.58:.72)
+      bush.blade(joint,a+side*.83,.225,.035+.052*sin(i),.071,.071,
+        0x214b33,side>0 ? 0x85ab50 : 0x70a255,side*.17,4)
+    }
+    bush.blade(end,a,.183,.05+.083*cos(i*4),.063,.05,0x3f743a,0xb7c764,-.17,4)
   }
-  fruit.pole(v(0,.41,0),v(.045,.55,0),.027,.016,0x783d18,0x937626,6,true)
-  fruit.blade(v(.034,.50,0),.39,.18,.054,.065,.042,0x33672b,0xbcdf45,.23)
-  fruit.blade(v(.034,.50,0),3.28,.116,.093,.045,.042,0x33672b,0x8dc449,-.14)
-  return fruit
+  // Lower, arching shoots spread laterally near the soil. The young
+  // growth higher up has smaller, brighter blades.
+  for (let i=0;i<8;i++) {
+    const a=2.39996*i
+    const foot=base.clone().lerp(fork,.58+.14*sin(a))
+    if (i%2===0) {
+      bush.pole(foot,radial(base,.124,a),.028,.023,0x5a3f26,0x795237,5)
+      bush.blade(foot,a,.273,.075,.081,.069,0x17462c,0x72964a,.12,4)
+    }
+    shoot(fork,a,.31+.053*cos(3*a),.106+.09*sin(5*a),i)
+  }
+  for (let i=0;i<3;i++) {
+    const a=i*tau/3+.18
+    const joint=fork.clone().lerp(tip,.21+i*.24)
+    const bend=radial(joint,.19,a+.14,.19)
+    const crown=radial(bend,.116,a,.175)
+    bush.pole(joint,bend,.028,.018,0x714834,0x687331,6)
+    bush.pole(bend,crown,.019,.009,0x5a7229,0x818631,5)
+    shoot(bend,a+1.24,.19,.095,i+5)
+    bush.blade(crown,a+2.15,.212,.074,.069,.066,0x386230,0x9cbd4a,.2)
+    bush.blade(crown,a-1.4,.161,.097,.053,.042,0x406b32,0xb8c963,-.27)
+
+    // Three pendent berries per bunch, ripening from apricot to russet.
+    for (let j=0;j<3;j++) {
+      const angle=a+(j-1)*1.55
+      const r=.092+.013*cos(i*2+j)
+      const point=radial(crown,j===1?.219:.155,angle,-.044-.024*j-.019*cos(i+j))
+      const center=at(point,0,-r*.95,0)
+      bush.pole(crown,point,.009,.006,0x708329,0x748139,4)
+      const ripe=(i+j)%3
+      const low=[0xa7351b,0xa13b14,0xb04f15][ripe]
+      const skin=[0xe95624,0xf57b16,0xff9624][ripe]
+      const blush=[0xff9728,0xffb32e,0xffca53][ripe]
+      fruit.bulb(center,[[-1.09*r,0,low],[-.67*r,.74*r,low],[-.18*r,r,skin],
+        [.48*r,.94*r,blush],[.91*r,.58*r,blush],[.98*r,0,skin]],10,5)
+      for (let k=0;k<4;k++) {
+        const b=k*PI/2+angle
+        fruit.face(radial(point,.022,b-.88,.005),radial(point,.022,b+.88,.005),
+          radial(point,r*.69,b,-r*.12),0x4d6928,0x586831,0x80912c)
+      }
+    }
+  }
+  shoot(tip,2.31,.13,.264,14)
+  shoot(tip,.56,.095,.206,15)
+  return {bush,fruit}
 }
 
 function blossom(index) {
@@ -296,18 +341,33 @@ export function groves(scene,ground) {
     }
     shade(x,z,.75*scale)
   }
+  const plant=sunfruit()
+  const shrubs=mount(plant.bush,'Sunfruit shrubs',lit,fruit.length)
+  const berries=mount(plant.fruit,'Ripe sunfruit',lit,fruit.length)
+  // Bend all parts at the same root in the breeze. Side shoots flutter
+  // independently, with much less motion near the woody base.
+  const stemTime={value:0}
+  const branchMaterial=lit.clone()
+  branchMaterial.onBeforeCompile=shader=>{
+    shader.uniforms.stemTime=stemTime
+    shader.vertexShader='uniform float stemTime;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      vec3 origin=instanceMatrix[3].xyz;
+      float t=stemTime*1.48+dot(origin.xz,vec2(.38,.27));
+      float breeze=sin(t)+.35*sin(1.92*t+origin.x);
+      float lift=max(0.,position.y);
+      transformed.x+=.034*lift*lift*breeze;
+      transformed.z+=.012*lift*breeze;
+      transformed.y+=.035*lift*length(position.xz)*sin(3.13*t+position.x*6.+position.z*4.);
+    `)
+  }
+  shrubs.material=berries.material=branchMaterial
   const stems=fruit.map(([x,z],i)=>{
-    const scale=1+.09*sin(i*7.23), root=position(x,z,-.06)
-    const stem=at(root,0,.476*scale,0)
-    foliage(x,z,i*.867,scale)
-    plants.pole(root,at(stem,0,.04,0),.072,.036,0x385932,0x86ad38)
-    for (let j=0;j<5;j++) {
-      const a=tau*j/5+i
-      plants.blade(at(stem,0,-.096,0),a,.249,.093,.069,.046,0x1d6a38,0xbbdf49,.13,3)
-    }
-    return stem
+    const size=1.07+.078*sin(i*2.74+1)
+    const point=position(x,z)
+    shade(x,z,.77*size)
+    return {point,size,yaw:i*2.39996,spent:false,flex:0}
   })
-  const berries=mount(sunfruit(),'Ripe sunfruit',lit,fruit.length)
   const flowers=blooms.map(([x,z,s],i)=>{
     foliage(x,z,i,1.92*s)
     const root=position(x,z,-.12), waist=at(root,-.12*s,.79*s,.085*s)
@@ -320,7 +380,7 @@ export function groves(scene,ground) {
     petals.position.copy(top)
     return {petals,top,s,open:0}
   })
-  mount(plants,'Sunfruit leaves and star stems')
+  mount(plants,'Star blossom foliage')
   // Keep contact shadows for movable objects in the same island batch.
   // Only their alpha needs changing when the player builds or gathers reeds.
   const shadowRanges=[]
@@ -350,8 +410,8 @@ export function groves(scene,ground) {
 
   const swarm=mount(moth(),'Lantern moths',luminous,30)
   const fleck=new Shape()
-  fleck.bulb(v(),[[-1.61,0,0xf47d20],[0,.74,0xffe956],[1.61,0,0xfffff1]],4)
-  const pollen=mount(fleck,'Golden pollen',luminous,fruit.length*2+3*12+6)
+  fleck.bulb(v(),[[-1,0,0xb2854b],[0,.74,0xe6bc75],[1,0,0xeeddb1]],5)
+  const pollen=mount(fleck,'Golden pollen',lit,3*12)
   const sheaf=mount(reeds(),'Gathering bundle')
   const towers=[-3.1,3.1].map((x,i)=>{
     const z=38, base=position(x,z)
@@ -371,21 +431,18 @@ export function groves(scene,ground) {
     lastTime=time
     const tide=3*(state.tide || 0)
     let seeds=0, ripe=0, wings=0
-    const spark=(x,y,z,size)=>{
-      stamp(pollen,seeds++,x,y,z,0,time,0,size)
-    }
     for (let i=0;i<stems.length;i++) {
-      if (state.eaten?.includes(i)) continue
-      const p=stems[i], a=time*2.45+i*4.13
-      const s=1.16+.052*sin(a)
-      stamp(berries,ripe++,p.x,p.y,p.z,.052*sin(a),i*2.4,.071*cos(a*.72),s)
-      for (let j=0;j<2;j++) {
-        const t=(time*.65+i*.379+.5*j)%1
-        if (p.y+.28+t*.61<tide) continue
-        const theta=a*.51+j*PI
-        spark(p.x+.324*sin(theta),p.y+.28+t*.61,p.z+.324*cos(theta),.056*sin(PI*t))
-      }
+      const stem=stems[i], {point:p,size,yaw}=stem
+      const spent=!!state.eaten?.includes(i)
+      if (spent&&!stem.spent) stem.flex=1
+      stem.spent=spent
+      stem.flex*=Math.exp(-5.8*dt)
+      const recoil=stem.flex*.078*sin((1-stem.flex)*10)
+      stamp(shrubs,i,p.x,p.y,p.z,recoil,yaw,-recoil*.57,size)
+      if (!spent) stamp(berries,ripe++,p.x,p.y,p.z,recoil,yaw,-recoil*.57,size)
     }
+    stemTime.value=time
+    shrubs.instanceMatrix.needsUpdate=true
     for (let i=0;i<flowers.length;i++) {
       const flower=flowers[i], {petals,top,s}=flower
       const active=state.star>i
@@ -404,9 +461,10 @@ export function groves(scene,ground) {
           stamp(swarm,wings++,x,y,z,.14*cos(3*a),-a,side*flap,size*side,size,size)
       }
       if (open>.003) for (let k=0;k<12;k++) {
-        const t=(time*.41+k*.412)%1, a=time*.78+k*2.4
-        const r=s*(.2+.77*t)
-        spark(top.x+r*cos(a),top.y+s*(.48+1.72*t),top.z+r*sin(a),.067*open*sin(PI*t))
+        const t=(time*.31+k*.412)%1, a=time*.84+k*2.4
+        const r=s*(.23+.28*t)
+        stamp(pollen,seeds++,top.x+r*cos(a)+1.76*t,top.y+s*(.72+.63*t+.19*sin(a*2)),
+          top.z+r*sin(a)+.61*t,a,time,0,.026*open*sin(PI*t))
       }
     }
     const target=bundles[state.wood ?? 0]
@@ -415,10 +473,6 @@ export function groves(scene,ground) {
       const [x,z]=target, y=ground(x,z)
       sheaf.position.set(x,y,z)
       sheaf.rotation.set(.037*cos(2*time),.31,.079+.035*sin(2.1*time))
-      for (let j=0;j<6;j++) {
-        const t=(time*.47+j/6)%1, a=time*1.6+j*2.4
-        spark(x+.392*cos(a),y+.64+1.44*t,z+.392*sin(a),.064*sin(PI*t))
-      }
     }
     for (let i=0;i<2;i++) {
       const site=towers[i], {tower,rotor}=site
@@ -450,4 +504,3 @@ export function groves(scene,ground) {
   lastTime=undefined
   return {update,fruit,group}
 }
-

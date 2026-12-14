@@ -46,7 +46,6 @@ function painter() {
     stem: new THREE.CylinderGeometry(1, 1, 1, 7),
     taper: new THREE.CylinderGeometry(.33, 1, 1, 7),
     spike: new THREE.CylinderGeometry(.015, 1, 1, 8),
-    rim: new THREE.TorusGeometry(1, .038, 6, 48),
     leaf: blade()
   }
   const lit = new THREE.MeshLambertMaterial({side: THREE.DoubleSide})
@@ -376,7 +375,7 @@ function reef(scene, camera, hero, paint) {
 }
 
 // The windray has a flexible mantle, paired paddles, two eyes and a long
-// jointed tail. On release it banks over the last ring and joins the glide.
+// jointed tail. On release it banks over the final updraft and joins the glide.
 function rayFriend(scene,paint) {
   const g=group(scene), trunk=paint(g), lights=paint(g,true)
   trunk.add('egg',0x155874,v(),v(.91,.34,1.25))
@@ -464,44 +463,106 @@ function islandSea(scene, paint) {
   return t=>{clouds.position.x=1.2*sin(t*.37)}
 }
 
-function windGate(scene,paint,pos,i) {
-  const g=group(scene,pos), band=paint(g), trim=paint(g,true)
-  const sun=i===5
-  band.add('rim',0x0d646b,v(),3.25)
-  trim.add('rim',sun?0xffd064:0xacffed,v(0,0,-.02),2.98)
-  for(let k=0;k<24;k++){
-    const a=tau*k/24
-    const p=v(3.16*sin(a),3.16*cos(a),0)
-    const q=v(3.7*sin(a+.11),3.7*cos(a+.11),-.04)
-    band.rod(k%3===0?0xffc354:0x289f97,p,q,.165,'taper')
-    trim.add('chip',k%3 ? 0xfff5be:0xffbb46,q,.096)
+// Long-winged terns wheel in the rising air. Shared geometry keeps the entire
+// flock to three draw calls while both wings can bank and flap independently.
+function seabirds(scene,route){
+  const ivory=0xfff2d9, ash=0xa6c6c6, ink=0x163747, honey=0xff9e37
+  const data=[],tones=[]
+  const color=new THREE.Color()
+  function triangle(a,b,c,tint) {
+    data.push(...a,...b,...c)
+    color.setHex(tint)
+    for(let i=0;i<3;i++)tones.push(color.r,color.g,color.b)
   }
-  for(const s of [-1,1]){
-    for(let j=0;j<6;j++){
-      const a=(.54+.052*j)*pi
-      const p=v(s*3.21*sin(a),3.21*cos(a),0)
-      const q=p.clone().add(v(s*(3.27-j*.39),2.15-j*.44,-.2))
-      band.rod(j%2===0 ? 0xffca73:0xfff1c2,p,q,.27,'spike')
-      trim.add('chip',0x9cffe9,q,.11)
+  function oval(x,y,z,w,h,d,tint){
+    const ring=[]
+    for(let i=0;i<=8;i++){
+      const a=i*tau/8
+      ring.push([x+w*cos(a),y+h*sin(a),z])
+      if(i===0)continue
+      triangle(ring[i-1],ring[i],[x,y,z+d],tint)
+      triangle(ring[i],ring[i-1],[x,y,z-d],tint)
     }
   }
-  band.flush()
-  trim.flush()
-  let age=0
-  return (dt,t,passed,next)=>{
-    if(passed) age+=dt
-    g.visible=age<.68
-    g.rotation.z=.052*sin(t*1.17+i)+age*.67
-    g.scale.setScalar(passed ? 1+age*1.8 : next ? 1+.026*sin(t*3.25) : .97)
+  const birds=[],rand=random(883)
+  route.forEach((p,i)=>{
+    const count=i%2?4:5
+    for(let j=0;j<count;j++)birds.push({
+      p,phase:j*tau/count+i*.49,spin:(i%2?1:-1)*(.95+rand()*.25),
+      span:.89+.29*rand(),radius:3.9+1.8*rand(),rise:rand()*1.8
+    })
+  })
+  const plumage=new THREE.MeshLambertMaterial({side:THREE.DoubleSide,vertexColors:true})
+  function part(name){
+    const geometry=new THREE.BufferGeometry()
+    geometry.setAttribute('position',new THREE.Float32BufferAttribute(data,3))
+    geometry.setAttribute('color',new THREE.Float32BufferAttribute(tones,3))
+    geometry.computeVertexNormals()
+    data.length=tones.length=0
+    const mesh=new THREE.InstancedMesh(geometry,plumage,birds.length)
+    mesh.name=name
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
+    mesh.frustumCulled=false
+    scene.add(mesh)
+    return mesh
+  }
+  oval(0,0,0,.145,.147,.51,ivory)
+  oval(0,.076,.324,.117,.122,.203,ivory)
+  oval(0,.14,.337,.115,.076,.178,ink)
+  oval(0,.083,.481,.06,.044,.221,honey)
+  for(const s of [-1,1]){
+    triangle([0,.019,-.205],[s*.088,.038,-.21],[s*.198,.09,-.84],ivory)
+    triangle([0,.019,-.205],[s*.198,.09,-.84],[0,.037,-.49],ash)
+  }
+  const bodies=part('Windways terns')
+  const wings=[-1,1].map(s=>{
+    // Each section runs from the leading edge back to the primary feathers.
+    const joints=[[.06,.02,.14,-.18],[.56,.19,.18,-.13],[.84,.149,.095,-.16],
+      [1.08,.12,-.05,-.255],[1.31,.13,-.32,-.335]]
+    for(let i=1;i<joints.length;i++){
+      const [a,b,c,d]=joints[i-1],[e,f,g,h]=joints[i]
+      const A=[s*a,b,c],B=[s*a,b-.055,d],C=[s*e,f,g],D=[s*e,f-.055,h]
+      triangle(A,C,B,i<4?ivory:ink)
+      triangle(B,C,D,i<3?ash:ink)
+    }
+    return part('Tern wing')
+  })
+  const pose=new THREE.Object3D(),hinge=new THREE.Matrix4()
+  return (time,player,eye)=>{
+    let index=0
+    for(const {p,phase,spin,span,radius,rise} of birds){
+      if(p.z<eye.z-7||p.z>eye.z+86)continue
+      const a=time*spin+phase,r=radius+.43*sin(time*.76+phase)
+      const x=p.x+cos(a)*r, z=p.z+sin(a)*r*.88
+      // Birds rise out of the glider's way, keeping the approach open.
+      const lift=ease((7-Math.hypot(x-player.x,z-player.z))/5)
+      const y=p.y+.16+rise+.58*sin(a+phase)+lift*3
+      const clear=ease((6-Math.hypot(x-eye.x,z-eye.z))/4)
+      pose.position.set(x,y+max(0,eye.y+2.7-y)*clear,z)
+      const yaw=Math.atan2(-sin(a)*spin,.88*cos(a)*spin)
+      pose.rotation.set(-.11*cos(a+phase)-.14*lift,yaw,Math.sign(spin)*.38+.12*sin(a),'YXZ')
+      pose.scale.setScalar(span)
+      pose.updateMatrix()
+      bodies.setMatrixAt(index,pose.matrix)
+      const flap=sin(time*9.4+phase)*(.032+.27*ease((sin(a*1.63)-.4)/.6)+.13*lift)
+      for(let side=0;side<2;side++){
+        hinge.makeRotationZ((side?1:-1)*flap).premultiply(pose.matrix)
+        wings[side].setMatrixAt(index,hinge)
+      }
+      index++
+    }
+    for(const part of [bodies,...wings]){
+      part.count=index
+      part.instanceMatrix.needsUpdate=true
+    }
   }
 }
 function wind(scene,camera,hero,paint) {
   const sky=atmosphere(scene,camera,0x2e9ac7,0xffd9ac,0x86c7ba,20,91)
   const ocean=islandSea(scene,paint)
   const route=[v(0,12,18),v(-4,14,34),v(1,16,51),v(5,12,68),v(-2,14,85),v(-5,15,101)]
-  const rings=route.map((p,i)=>windGate(scene,paint,p,i))
+  const flock=seabirds(scene,route)
   const ray=rayFriend(scene,paint)
-  const pulse=signal(scene,paint,0xffe7a3)
   const glints=dust(scene,paint,v(0,12,55),v(28,8,112),215,0xfff6cb,132)
   const pos=v(0,12,0)
   const last=v(-4,15,113)
@@ -516,7 +577,7 @@ function wind(scene,camera,hero,paint) {
       boost=max(0,boost-dt)
       const lifting=boost>0 || input.held
       const aim=goal.x-pos.x
-      // Let a missed hoop catch the glider. After a short pause, holding
+      // The glider can circle near a rising current. After a pause, holding
       // Lift with the stick centered rides the current back to the middle.
       const stalled=route[k] && gap<=3.91 && Math.hypot(aim,goal.y-pos.y)>=2.14
       waiting=stalled && abs(input.x)<.1 ? waiting+dt : 0
@@ -525,25 +586,22 @@ function wind(scene,camera,hero,paint) {
       dx+=(velocity-dx)*settle(7,dt)
       if(!free){
         pos.x=clamp(pos.x+dx*dt,-11,11)
-        // A small centering current rewards releasing the stick near a hoop.
+        // The thermal pulls the glider gently toward its center.
         if(abs(input.x)<.08 && abs(aim)<1.65)pos.x+=aim*settle(2.35,dt)
         const height=goal.y+(lifting || !route[k] ? .12 : -3.26)+.28*sin(t*1.87)
         pos.y+=(height-pos.y)*settle(lifting?2.2:1.08,dt)
         const aligned=Math.hypot(goal.x-pos.x,goal.y-pos.y)<2.14
         const speed=5.5+clamp(input.y,-1,1)*2.3
-        // Bank in the updraft outside a missed hoop. The player can still
-        // correct the approach without restarting the whole course.
+        // The current holds the glider until it catches the rising air.
         const boundary=route[k] ? goal.z-(aligned ? 0 : 3.9) : goal.z-3.5
         pos.z+=max(0,min(dt*speed,boundary-pos.z))
         if(route[k] && pos.z>=goal.z-.002 && aligned) {
-          pulse.start(goal)
           k++
           waiting=0
           boost=max(boost,.52)
         }
         if(release(dt,input,!route[k] && last.z-pos.z<4.35)){
           free=.001
-          pulse.start(last)
         }
       } else {
         free+=dt
@@ -553,7 +611,6 @@ function wind(scene,camera,hero,paint) {
       face(hero,dt,'glide',input.rank,t,pos,dx*.039,.035*sin(t*3)+(lifting?-.083:.08),-lean)
       ocean(t)
       glints(t)
-      rings.forEach((ring,i)=>ring(dt,t,i<k,i===k))
       const at=last.clone()
       if(free){
         at.x+=3.5*sin(free*1.8)
@@ -566,22 +623,22 @@ function wind(scene,camera,hero,paint) {
       goal=route[k] || last
       camera.lookAt(pos.x*.65+goal.x*.35,pos.y+.42,pos.z+6)
       sky()
-      pulse.update(dt)
+      flock(t,pos,camera.position)
       if(free) return returning('Windways','Windray freed • Returning to shore',free>=2.2)
       if(!route[k]){
         const reach=last.z-pos.z<4.35
         return {title:'Windways',progress:'Rescue',action:reach?'Free ray':'Glide',done:false,
           hint:reach ? input.held?'Keep holding to free the windray':'Tap Free ray to finish' :
-            'Six hoops cleared • Gliding to the windray'}
+            'Glide toward the windray beyond the flock'}
       }
       const offset=goal.x-pos.x
       let hint
-      if(waiting>.65) hint=input.held?'Keep holding Lift to line up':'Hold Lift to line up with this hoop'
-      else if(abs(offset)>1.51) hint='Steer '+(offset>0?'left':'right')+' and hold Lift'
-      else if(pos.y<goal.y-1) hint='Hold Lift to climb into the hoop'
-      else if(pos.y>goal.y+1.62) hint='Glide down toward the lower hoop'
-      else hint='Hold Lift and ride the updraft'
-      return {title:'Windways',hint,progress:k+' / 6 hoops',action:'Lift',done:false}
+      if(waiting>.65) hint=input.held?'Keep holding Lift and let the wind carry you':'Stop steering and hold Lift to catch the updraft'
+      else if(abs(offset)>1.51) hint='Steer '+(offset>0?'left':'right')+' toward the seabirds and hold Lift'
+      else if(pos.y<goal.y-1) hint='Hold Lift to climb toward the circling seabirds'
+      else if(pos.y>goal.y+1.62) hint='Glide down toward the lower flock'
+      else hint='Follow the circling seabirds • hold Lift'
+      return {title:'Windways',hint,progress:Math.ceil(last.z-pos.z)+' m to ray',action:'Lift',done:false}
     }
   }
 }
@@ -668,7 +725,8 @@ function clouds(scene,camera,hero,paint) {
     crownIsland(trees,q,2.19,rand)
     const sprout=group(scene,q), gold=paint(sprout,true), rinds=paint(sprout)
     rinds.add('egg',0xff9b17,v(),v(.39,.67,.39))
-    gold.add('rim',0xffde70,v(),.91)
+    rinds.rod(0x4f9148,v(0,-1.45,0),v(0,-.29,0),.116,'taper')
+    petals(rinds,v(0,-1.29,0),.9,[0x458f40,0x91c847],7,.81)
     gold.add('chip',0xffe886,v(0,.24,-.25),v(.27,.35,.25))
     petals(rinds,v(0,-.45,0),.67,[0xff9d22,0xffcc49],8,1.18)
     petals(rinds,v(0,.5,0),.52,[0x46ae78,0xb8c740],5,.92)
@@ -739,7 +797,8 @@ function clouds(scene,camera,hero,paint) {
       }
       if(finish) finish+=dt
       for(const [i,{q,sprout}] of Object.entries(seeds)){
-        sprout.position.y=q.y+1.32+.16*sin(3*t+Number(i))
+        sprout.position.y=q.y+1.32
+        sprout.rotation.z=.052*sin(2.1*t+Number(i))
         sprout.rotation.y=.6*sin(1.84*t)
       }
       const call=ease(finish/1.51)

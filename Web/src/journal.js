@@ -1,11 +1,11 @@
 import {adventureName,completed,gates,goal,storyStep,traits} from './campaign.js'
 
 export const button=(id,t,tip='',strong=false)=>'<button data-go="'+id+'" class="'+(strong?'sun':'')+'">'+t+(tip?'<small>'+tip+'</small>':'')+'</button>'
-const objectives=['Raise four generations','Build both watchtowers','Survey four worlds','Escape the Long Tide']
+const objectives=['Raise four generations','Build both watchtowers','Read the tide','Reach high ground']
 
 export function chapters(s){
  const at=storyStep(s)
- const detail=['Generation '+s.gen+' / 4',s.towers+' / 2 towers',s.charted?'Surveyed':'Launch from the village',s.route?'Call Pip on the ridge':'Choose one ridge']
+ const detail=['Generation '+s.gen+' / 4',s.towers+' / 2 towers',s.charted?'Seen from the watchtower':'Watch from the village',s.route?'Call Pip on the ridge':'Choose one ridge']
  return '<ol class="chapters">'+objectives.map((label,i)=>
    '<li class="'+(i<at?'done':i===at?'current':'')+'"><b>'+(i<at?'✓':i+1)+'</b><div>'+label+
    '<small>'+(i<at?'Complete':detail[i])+'</small></div></li>').join('')+'</ol>'
@@ -13,27 +13,28 @@ export function chapters(s){
 export function journey(s,fruit){
  const g=goal(s,fruit,'')
  if(!g)return 'You saved Pip. Explore freely or view the ending.'
- if(s.gen<4)return 'Generation '+s.gen+' of 4 · '+s.meals+' / 3 fruit. Defeat a hunter or finish a new adventure to evolve now.'
+ if(s.gen<4)return 'Generation '+s.gen+' of 4. Pip needs '+['three more meals','two more meals','one more meal'][s.meals]+' to grow. Exploring a new habitat also teaches your family a trait.'
  return g[3]
 }
 export function guideText(s,mode,fruit){
  const tip={
-   cell:'Steer through three pools. Collect three gold clusters in each. Burst past pink hunters. Blue gifts absorb a sting.',
-   orbit:'Steer to each world and scan inside its ring. After four scans, choose a ridge to escape the flood.',
-   star:'At each flower, tap Sing as the marker crosses the green band. Sing two, then three, then four notes. A miss costs nothing.',
+   cell:'Feed on three golden clusters in each pool. Hold Swim while steering to move faster. Blue plankton protects you from a sting.',
+   orbit:'Steer to each world and scan inside its ring. After four scans you will return to the coast.',
+   star:'Find three tall flowers and sing beside each one. Their petals open in response to your call.',
    reef:'Swim to each of three gardens and use Bloom. Follow the beacon home and use Return. You can hold the action button.',
-   wind:'Guide the windray through six hoops, then reach the ray and use Free ray.',
+   wind:'Follow the circling seabirds. Hold Lift in the updrafts, then use Free ray.',
    cloud:'Jump between the crowns. When you reach the nest, use Call to bring Fern home.'
  }
  const focus=mode==='shore'&&s.track==='star'?'star':mode
  const heading=mode==='title'?(s.won?'Your family is safe':'Get Pip to high ground'):focus==='shore'?'Your next step':focus==='cell'?'Begin as a cell':focus==='orbit'?'Orbital survey':adventureName(focus)
- return '<div class="nextstep"><strong>'+heading+'</strong><p>'+(tip[focus]||(mode==='title'&&s.gen===1&&!s.meals&&!s.trips.length?'Start as a cell or go straight to shore. The flood waits until you choose an escape route.':journey(s,fruit)))+'</p></div>'+
+ return '<div class="nextstep"><strong>'+heading+'</strong><p>'+(tip[focus]||(mode==='title'&&s.gen===1&&!s.meals&&!s.trips.length?'Start on shore with Pip or begin life in the tidal pools. The water rises when you choose a ridge.':journey(s,fruit)))+'</p></div>'+
   chapters(s)+
-  '<p><strong>Wild Rush.</strong> Choose this at the title for a separate 75-second challenge. Grab 12 pearls and race to the green beacon. Your family save stays safe.</p>'+
-  '<p><strong>Move</strong> with WASD or the left stick. Drag to look. Hold ↑ or the gold Follow button on shore. Press E or tap the gold action when you arrive.</p>'+
-  '<p><strong>Grow.</strong> Feed Pip three times, defeat a hunter or finish a new adventure on the Map. Choose a trait and press Evolve. Generation four can build.</p>'+
-  '<p><strong>Defend Pip.</strong> Use Bite (F or left click). Brace (B or right click) just before a lunge to counter. Use Space or tap Run to dash through a hunter or a wave.</p>'+
-  '<p><strong>Finish.</strong> Gather and deliver reeds twice, then launch at the village. Scan four worlds, choose one ridge and call Pip at the top. You only need one rescue to finish.</p>'+
+  '<p><strong>Find your way.</strong> Use WASD or the left stick. Drag to look. Press Q or tap Follow to face your destination. Hold ↑ or Follow for help walking there. Open the map with M.</p>'+
+  '<p><strong>Care for Pip.</strong> Find orange sunfruit. Press E or tap Feed and wait while Pip eats. If danger approaches, step away to leave the fruit for later. Press R or tap Call Pip to bring Pip close.</p>'+
+  '<p><strong>First swim.</strong> Swim together in the pond to prepare for the Long Tide. If Pip hesitates later, call or wait nearby. Families with tide fins can enter the water right away.</p>'+
+  '<p><strong>Pass on a trait.</strong> Share three meals or visit a new habitat. Turn the model to see how your family will change, then confirm your choice.</p>'+
+  '<p><strong>Watch the banks.</strong> Hunters hear running and smell food. Walk quietly with Brace (B or right click) or slip into deep water. When one crouches, move aside or brace just before it lunges. Bite with F or left click. Hold Shift or Run to sprint. Press Space or double-tap Run for a short bound on land.</p>'+
+  '<p><strong>The Long Tide.</strong> Bring reeds to the village twice to build the towers. Watch the water, choose one ridge, then call Pip at the top. If a path floods, swim or climb around it.</p>'+
   button('back','Got it','',true)
 }
 export function adventureList(s){
@@ -43,19 +44,17 @@ export function adventureList(s){
    button(id,gates[id].name,gates[id].tip+' · '+rewards[id])
  const done=cleared.map(id=>'<div class="earned"><div><b>✓ '+adventureName(id)+'</b><small>'+rewards[id]+' earned</small></div>'+
   (id==='star'?'':button('replay-'+id,'Replay'))+'</div>').join('')
- return '<div class="divider">Adventures <span>'+cleared.length+' / 4 complete</span></div>'+
-  (cleared.length<4?'<p class="aside">'+(s.gen<4?'Finish a new adventure to earn an evolution instead of collecting three fruit.':'Optional. Your family can finish the story without these.')+'</p>':'')+
-  ['star',...Object.keys(gates)].filter(id=>!cleared.includes(id)).map(card).join('')+done
+ return '<div class="divider">Other habitats</div>'+
+  (cleared.length<4?'<p class="aside">'+(s.gen<4?'Complete a first visit to pass on a trait. Pip keeps any meals you shared.':'Optional. Your family can finish the story without these.')+'</p>':'')+
+  ['star',...Object.keys(gates)].filter(id=>!cleared.includes(id)).map(card).join('')+done+(s.towers===2?button('orbit','Orbital survey','Optional journey · Observe four worlds from space.'):'')
 }
 export function prompt(s,g,close,touch){
  const [_,name,act]=g
- const step=storyStep(s)
  const approach=touch?'Hold Follow':'Hold ↑'
  const use=touch?'Tap '+act:'Press E'
- const labels={Feed:'feed Pip',Gather:'gather reeds',Build:'build tower '+(s.towers+1),Launch:'launch to orbit',Escape:'choose a ridge',Call:'call Pip to safety'}
- const destinations={Feed:'gold fruit',Gather:'the reeds',Build:'the village',Launch:'the launch site',Escape:'the village',Call:'high ground'}
- if(act==='Sing')return [name,close?(touch?'Tap Sing':'Press E')+' in green · '+s.notes+' / '+(s.star+2)+' notes':approach+' to reach the next flower.',s.star+' / 3 blooms']
- const progress=[s.meals+' / 3 fruit',s.towers+' / 2 towers','Launch',s.route?Math.ceil(s.remaining)+'s':'Ready']
- const title=step===0?'Gen '+s.gen+'/4 · '+name:(step+1)+'/4 · '+name
- return [title,close?use+' to '+labels[act]+'.':approach+' to reach '+destinations[act]+'.',progress[step]]
+ const labels={Feed:'share sunfruit',Sing:'sing to the flower',Gather:'gather reeds',Build:'build the '+(s.towers?'tide mill':'watchtower'),Watch:'look out over the water',Escape:'choose a ridge',Call:'call Pip to safety'}
+ const destinations={Feed:'a sunfruit shrub',Sing:'the next flower',Gather:'the reed beds',Build:'the village',Watch:'the watchtower',Escape:'the village',Call:'the ridge'}
+ const detail=act==='Feed'?['Pip is hungry','Pip is growing','One more meal'][s.meals]:name
+ const hint=close?use+' to '+labels[act]+'.':approach+' to find '+destinations[act]+'.'
+ return [detail,hint,'']
 }
