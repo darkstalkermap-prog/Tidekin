@@ -19,6 +19,7 @@ void ABasinHUD::DrawHUD()
 
     const float K = FMath::Min(Canvas->SizeX/1280.f,Canvas->SizeY/720.f);
     const float W = Canvas->SizeX/K, H = Canvas->SizeY/K, X=W/2, Y=H/2;
+    if (Mode->OptionsOpen) { StarPanel(*Mode,W,H,K); return; }
     if (Mode->Climb.Active()) { CanopyPanel(*Mode,W,H,K); return; }
     if (Mode->Dive.Active()) { ReefPanel(*Mode,W,H,K); return; }
     if (Mode->Escort.Active()) { HerdPanel(*Mode,W,H,K); return; }
@@ -107,7 +108,7 @@ void ABasinHUD::DrawHUD()
             Type(FString::Printf(TEXT("I     Invert vertical look    %s"),Mode->InvertLook?TEXT("On"):TEXT("Off")),L+416,T+406,16,Pale,true);
             Type(FString::Printf(TEXT("Up / Down     Field of view   %.0f"),Mode->FieldOfView),L,T+438,16,Pale,true);
             Type(FString::Printf(TEXT("C     Steady camera    %s"),Mode->SteadyCamera?TEXT("On"):TEXT("Off")),L+416,T+438,16,Pale,true);
-            Type(TEXT("P    Resume          M    Save and return to title"),L,T+485,16,Leaf,true);
+            Type(TEXT("P    Resume       F2    Settings       F11    Fullscreen       M    Save and exit to title"),L,T+485,16,Leaf,true);
         }
         return;
     }
@@ -166,7 +167,7 @@ void ABasinHUD::DrawHUD()
         }
     }
     const FBodyPlan Body(F.Ranks);
-    if (!Run.Active() && !F.Chasing && !F.Trail && !Warning && F.SenseTime<=0)
+    if (!Mode->GrovePath.Tracking && !Run.Active() && !F.Chasing && !F.Trail && !Warning && F.SenseTime<=0)
     {
         const float Row=(F.Tide>.01f ? 234.f : 195.f)+((Story.Rallies || Story.RallyRest>0) ? 39 : 0)+
             (Body.Total ? (Story.Style.Flights.Count()<3 ? 71 : 38) : 0);
@@ -176,6 +177,10 @@ void ABasinHUD::DrawHUD()
         Label(FString::Printf(TEXT("K    Undertow   /   %d of 3"),Story.Reef.Count()),42,Row+39,.94f,Lake);
         Rect(27,Row+66,234,31,Ink);
         Label(FString::Printf(TEXT("I    Cloudroot   /   %d of 5"),Story.Canopy.Count()),42,Row+72,.94f,Leaf);
+        Rect(27,Row+99,234,31,Ink);
+        Label(Story.Grove.Blooms<3 ? FString::Printf(TEXT("Enter   Starfall   /   %d of 3"),Story.Grove.Blooms) :
+            Story.Grove.Rest>0 ? FString::Printf(TEXT("Lantern call   /   %d s"),FMath::CeilToInt(Story.Grove.Rest)) :
+            FString(TEXT("Enter   Lantern call")),42,Row+105,.94f,Sun);
     }
     if (Body.Total>0)
     {
@@ -319,7 +324,7 @@ void ABasinHUD::DrawHUD()
             if (P.Cooldown<=0 && (!F.Plants.IsValidIndex(F.Guiding) || &P!=&F.Plants[F.Guiding]))
                 Trace(P.Pos,TEXT("Sunfruit"),Sun);
         for (const FRunner& G:F.Herd) if (G.Alive()) Trace(G.Pos,TEXT("Grazer"),Leaf);
-        for (int i=0;i<F.Enemies;++i) Trace(F.Enemy(i).Pos,TEXT("Hunter"),Warn);
+        for (int i=0;i<F.Enemies;++i) if (F.Enemy(i).Alive()) Trace(F.Enemy(i).Pos,TEXT("Hunter"),Warn);
         Trace(FVector(0,-6600,0),TEXT("Water"),Lake);
         Trace(FVector(-2380,-6110,0),TEXT("Water"),Lake);
         Trace(FVector(2460,-6850,0),TEXT("Water"),Lake);
@@ -356,6 +361,11 @@ void ABasinHUD::DrawHUD()
         Rect(0,0,8,H,Tint);
         Rect(W-8,0,8,H,Tint);
     }
+    if (Mode->GrovePath.Tracking && !Run.Active() && (Threat<0 || Mode->GrovePath.Singing()))
+    {
+        StarPanel(*Mode,W,H,K);
+        return;
+    }
     if (Threat>=0)
     {
         const FStalker& A=F.State[Threat];
@@ -379,7 +389,7 @@ void ABasinHUD::DrawHUD()
             Rect(X-177,103,354*(1-A.Windup/.4f),4,Sun);
             Rect(X-177+354*(1-F.CounterWindow()/.4f),100,2,7,Pale);
         }
-        Banner(TEXT("Left click   Bite       Right hold   Brace       Space   Dodge"),H-64,Pale);
+        Banner(TEXT("Bite until health runs out   /   Left click     Brace   /   Right click     Dodge   /   Space"),H-64,Pale);
         if (F.NoticeTime>1.75f && (F.Notice.Contains(TEXT("rall")) || A.Stun>0 || F.HitFlash>0 || F.Notice.Contains(TEXT("unlocked")))) Banner(F.Notice,128,Pale);
     }
     else
@@ -412,7 +422,7 @@ void ABasinHUD::DrawHUD()
         else if (Mode->Story.Unknown>.65f) Banner(TEXT("Unfamiliar ground    /    Q    Listen"),42,Sun);
         else if (F.Time<12 && F.Generation==1)
             Banner(F.Meals ? TEXT("Q    Sense food nearby    /    U    Shape your family") :
-                TEXT("Raise three heirs to found a tribe    /    J    See your plan"),42,Leaf);
+                TEXT("Q    Find fruit     E    Feed your heir     F2    How to play"),42,Leaf);
     }
     if (Run.Active()) return;
     const int Nest=Mode->Story.NearestNest(F);

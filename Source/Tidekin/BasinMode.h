@@ -27,6 +27,9 @@
 #include "CanopyForest.h"
 #include "CanopyLife.h"
 #include "CanopyVine.h"
+#include "StarGrove.h"
+#include "StarMoths.h"
+#include "StarPlume.h"
 #include "BasinMode.generated.h"
 
 class ACameraActor;
@@ -53,6 +56,7 @@ public:
     FHerdPass Escort;
     FReefDive Dive;
     FCanopyTrail Climb;
+    FStarTrail GrovePath;
     struct FTrialScore
     {
         float Time=0, Vitality=0, Food=0, Breath=0, Water=0, Range=0;
@@ -67,6 +71,9 @@ public:
     float Sensitivity=1.f;
     float FieldOfView=78.f;
     bool SteadyCamera=false;
+    bool OptionsOpen=false,Fullscreen=false;
+    int32 WindowSize=1,MusicLevel=4;
+    bool Options(APlayerController& PC);
     bool ShowHud = true;
     int PreviewTrait=0;
     float PreviewAngle=0;
@@ -112,6 +119,14 @@ private:
     FReefLife Shoals;
     FReefBloom Gardens;
     FShoreBloom WaterFlowers;
+    FStarGrove Blossoms;
+    FStarMoths Lanterns;
+    FStarPlume Plumes[4];
+    UPROPERTY() TObjectPtr<class UPointLightComponent> StarLight;
+    void StarInput(APlayerController& PC,float Dt);
+    void StarJourney(APlayerController& PC,float Dt);
+    void StarScene(float Dt);
+    FVector StarCourse() const;
     FCanopyForest Forest;
     FCanopyLife Birds;
     FCanopyVine RescueVine;
@@ -189,6 +204,7 @@ public:
     friend struct FCouncil;
     friend struct FAtelier;
     void RevealPanel(const ABasinMode& Game,float W,float H,float K);
+    void StarPanel(const ABasinMode& Game,float W,float H,float K);
     void CanopyPanel(const ABasinMode& Game,float W,float H,float K);
     void ReefPanel(const ABasinMode& Game,float W,float H,float K);
     void HerdPanel(const ABasinMode& Game,float W,float H,float K);

@@ -28,6 +28,7 @@ void ABasinMode::CameraSettings(APlayerController& PC)
 
 void ABasinMode::ResetCamera()
 {
+    GrovePath.Reset(Story.Grove);
     const FRunner& Leader=Family.Kin[Family.Active];
     Yaw=ViewYaw=Leader.Heading;
     Pitch=ViewPitch=-13.f;

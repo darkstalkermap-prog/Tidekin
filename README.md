@@ -2,15 +2,21 @@
 
 Tidekin is a single-player evolution adventure. Grow from a tiny cell into a family of creatures, passing down traits that change how you look, move and survive. Dive into reefs, soar through mountain passes and race to lead your family to high ground before the Long Tide.
 
-## Tidekin · Cloudroot
+[Play the browser edition](https://darkstalkermap-prog.github.io/Tidekin/) · [Browser controls and build instructions](Web/README.md)
 
-**Windows playtest 0.16 · Single player · Keyboard and mouse**
+The browser edition is a shorter 3D adventure on a new island. It brings the family, three expeditions, Starfall and the two escapes to keyboard and touch. Choose **How to play** for help, **Settings** for display and controls, or the fullscreen icon. Progress stays in this browser on this device. The Windows version has its own saves, a larger coast and the full inheritance, settlement and family history systems.
+
+## Tidekin · Starfall
+
+**Windows playtest 0.17 · Single player · Keyboard and mouse**
 
 **Bring your heir to high ground before the Long Tide.** The first young Reedrunner you meet is Pip. Feed Pip, choose what the next generation inherits and learn a way out of the basin. Your descendants can build towers, predict the flood from orbit and warn both banks. The rescue clock starts when you choose the final escape route.
 
 Press **J** on shore for your [family's goals](Docs/Record.png) and current decision. **P** pauses. **H** hides the display for exploring on your own.
 
-Double-click **Tidekin** on the desktop or open [Tidekin.exe](Releases/V16/Windows/Tidekin.exe). Leave its Engine and Tidekin subfolders beside the executable. Click in the game window if it lacks focus. Use the top number row to choose an opening.
+Double-click **Tidekin** on the desktop or open the local build at `Releases/V17/Windows/Tidekin.exe`. Leave its Engine and Tidekin subfolders beside the executable. Click in the game window if it lacks focus. Use the top number row to choose an opening.
+
+Press **F2** at the title or on shore for the [field guide and settings](Docs/FieldGuide.png). Use **F11** for fullscreen. In settings, **F3** cycles window sizes, **F4** changes volume, the arrows change look speed and view angle, **I** inverts the camera, and **C** steadies it. Press **Esc** to close. If you are building from GitHub, [Package.cmd](Package.cmd) produces the Windows folder.
 
 ![Title screen](Docs/Title.png)
 
@@ -19,6 +25,16 @@ Double-click **Tidekin** on the desktop or open [Tidekin.exe](Releases/V16/Windo
 | 1 | Begin in the tidal film as a cell. Swim with WASD and burst with Shift. Collect three golden clusters per division. Dodge red spines. The optional blue seed in each division refills your burst and gives you one stored fruit when you reach shore. Choose a founding adaptation after three divisions. |
 | 2 | Start directly as a Reedrunner. You can still finish the campaign. |
 | Enter | Continue a saved family. If a save exists, starting a new game requires a second confirmation. |
+
+## Follow the moths in Starfall
+
+Choose **2** at the title, press **Enter** on shore, then hold **Up** or steer with **WASD**. Follow the gold moth to [Dewbell](Docs/Dewbell.png). Tap **Enter** as the pulse crosses the green band. A miss costs nothing. Sing two notes here, three at the amber bower and four in [Starfall Grove](Docs/StarGrove.png). The flowers stay open. Lead the flock home. **Backspace** hides the trail.
+
+| First bloom at | What your family grows | How to use it |
+| --- | --- | --- |
+| Dewbell | [Star feelers](Docs/StarFeelers.png) | Press **Q** to sense fruit eight meters farther away. |
+| Amber bower | [Amber fins](Docs/AmberFins.png) | Hold **Shift** to sprint using 25% less breath. |
+| Starfall Grove | [Lantern plume](Docs/LanternPlume.png) | Press **Enter** to interrupt nearby hunters and protect the family for six seconds. The call recharges in 24 seconds. |
 
 ## Find Fern in Cloudroot
 
@@ -159,7 +175,7 @@ The first ability is a milestone. You can keep evolving after the rescue, up to 
 3. Take your next heir on a trip. Tap **T** to choose Dawn Spires or Moonwood, then follow the arrow. **Q** at the highland flower marks a refuge and unlocks a coat. Scout at least one before launching the ship.
 4. Build a cradle at a nest with **F**, then **1**, if you want its families to escape without a detour. Three successions let you found a tribe. Press **J** for your next decision or **C** to put the village to work.
 
-Shared fruit, a successful counter or driving a hunter away give one growth mark. Studying a new highland flower or building a new woven cradle can fill the growth meter immediately. Stay within 6.5 m of your heir for these shared accomplishments, or 5.2 m for fruit. If you lose a child, gather two fruit or hatch an egg at a cradle and teach the new hatchling. You can take as long as you like to prepare while keeping the family alive.
+Shared fruit, a successful counter or killing a hunter give one growth mark. Studying a new highland flower or building a new woven cradle can fill the growth meter immediately. Stay within 6.5 m of your heir for these shared accomplishments, or 5.2 m for fruit. If you lose a child, gather two fruit or hatch an egg at a cradle and teach the new hatchling. You can take as long as you like to prepare while keeping the family alive.
 
 ## Family calls
 
@@ -171,7 +187,7 @@ While your heir is nearby, three shared experiences can each earn a rally call o
 |---|---|
 | Find food | As an adult, press **Q** near your heir in calm surroundings with no trail or delivery active. Follow the scent for up to 13 seconds and use **E** at the marked fruit once you both arrive. Hunters can interrupt the search. |
 | Learn a trail | Bring your heir to a Veilwing flower and press **Q**. Studying a new mountain skill together also counts. |
-| Protect the family | Build a woven cradle, counter a Bankstalker or drive one away with your heir nearby. |
+| Protect the family | Build a woven cradle, counter a Bankstalker or kill one with your heir nearby. |
 
 **Z** spends one call to refill breath and restore up to 25 health to each living relative within 7 m, including the caller. It takes six seconds to call again. Try it after a long sprint or when a hunter injures Pip. A call cannot bring back a lost relative. The game keeps the call if everyone nearby is healthy and your breath is nearly full.
 
@@ -301,7 +317,7 @@ Watch for the [warning display](Docs/Warning.png) when a Bankstalker picks up yo
 
 - **Left click** bites the nearest Bankstalker within reach. You turn to face it automatically. Stay close through the quarter-second windup. A young heir has a smaller bite. The green bar under your controls shows your remaining breath.
 - **Hold the right mouse button** to brace. Hold through impact to reduce injury. Start after the gold bar crosses the white notch for a counter that stuns the attacker. You can also intercept a bite aimed at a nearby relative by bracing within 2.24 m of the predator.
-- **Space + WASD** dodges in the direction you choose. Space alone springs backward. Release Shift and your guard to catch your breath between attacks. A depleted predator withdraws for 36 seconds.
+- **Space + WASD** dodges in the direction you choose. Space alone springs backward. Release Shift and your guard to catch your breath between attacks. When the red bar empties, the Bankstalker dies. Your family gains up to 24 food and 14 breath. The hunter stays dead after a reload until the next generation. In the Shellback escort your job is to repel raids and protect the calf.
 
 ## Explore and evolve
 
@@ -382,7 +398,7 @@ Blue arrows point to unprepared banks. A detour within 5 m of either nest lets y
 
 ## Save and exit
 
-Saving begins on land. Studying a new pattern or mountain skill, applying changes in the studio, closing the council and completing a planetary survey all save your progress. The game saves after successions, nest actions, reed pickup, deliveries and public projects, on pause and every 45 seconds of active shore play. During ordinary play **F5** saves, **F9** reloads, **P then M** returns to the title and **F10** quits. The microscopic opening has no checkpoint. Saves resume on the shore. Predator health, retreat and recovery persist. An attack or dodge in progress ends on reload. Version 0.16 reads saves from 0.2 through 0.15. Earlier families begin with no golden seeds or canopy records. New seeds and improved rescue records save automatically. Saves from before 0.15 start with an unrestored reef. Each new garden and faster return saves the rewards with your shore position. You resume on land. Saves from before 0.14 begin with no herd records. Each new meadow saves the crest and the original shore location. Saves from before 0.13 begin with no windray rescues. Your best flights and applied Sunwing colors are saved. It derives your form from the traits already earned. Saves from before 0.11 start with no completed trials. Family abilities keep their remaining duration and recovery time. A new game starts a new coast and clears the trial marks. Family memories, rally calls and their recovery time persist. A search for fruit ends on reload. It saves the echo tally, both best crossing times, named hatchling sequence and permanent bank protection. It preserves recorded ancestry and any coats that version supported. The studio appearance, council, mountain skills and four orbital discoveries persist in the new save. If you save during a survey, you resume on the shore and can press O to launch again. Each release has its own save folder. The desktop release starts fresh. If you have a 0.15 lineage, it stays in that version's own folder. To back up the release save, keep Tidekin01.sav and the previous .bak in Releases/V16/Windows/Tidekin/Saved/SaveGames. Unreal Editor uses a separate Saved/SaveGames folder.
+Saving begins on land. Studying a new pattern or mountain skill, applying changes in the studio, closing the council and completing a planetary survey all save your progress. The game saves after successions, nest actions, reed pickup, deliveries and public projects, on pause and every 45 seconds of active shore play. During ordinary play **F5** saves, **F9** reloads, **P then M** returns to the title and **F10** quits. The microscopic opening has no checkpoint. Saves resume on the shore. Predator health, kills and recovery persist. An attack or dodge in progress ends on reload. Version 0.17 reads saves from 0.2 through 0.16. Existing families begin with all three Starfall flowers asleep. Saves from before 0.16 begin with no golden seeds or canopy records. New seeds and improved rescue records save automatically. Saves from before 0.15 start with an unrestored reef. Each new garden and faster return saves the rewards with your shore position. You resume on land. Saves from before 0.14 begin with no herd records. Each new meadow saves the crest and the original shore location. Saves from before 0.13 begin with no windray rescues. Your best flights and applied Sunwing colors are saved. It derives your form from the traits already earned. Saves from before 0.11 start with no completed trials. Family abilities keep their remaining duration and recovery time. A new game starts a new coast and clears the trial marks. Family memories, rally calls and their recovery time persist. A search for fruit ends on reload. It saves the echo tally, both best crossing times, named hatchling sequence and permanent bank protection. It preserves recorded ancestry and any coats that version supported. The studio appearance, council, mountain skills and four orbital discoveries persist in the new save. If you save during a survey, you resume on the shore and can press O to launch again. Each release has its own save folder. The desktop release starts fresh. If you have a 0.16 lineage, it stays in that version's own folder. To back up the release save, keep Tidekin01.sav and the previous .bak in Releases/V17/Windows/Tidekin/Saved/SaveGames. Unreal Editor uses a separate Saved/SaveGames folder.
 
 ## Scope
 
@@ -390,7 +406,7 @@ This single-player campaign takes a family from a single cell through four orbit
 
 [Cell stage](Docs/Cell.png) · [Controls](Docs/Controls.png) · [Journal](Docs/Record.png) · [Reedrunner render](Art/Real/Reed12.png) · [Shellback render](Art/Real/Shell07.png) · [Bankstalker render](Art/Hunter06.png) · [Sunskimmer render](Art/Skimmer.png) · [Veilwing render](Art/Veilwing.png)
 
-[Player perspective](Docs/PlayerPerspective.md) · [Release notes and test results](Docs/Release16.md)
+[Player perspective](Docs/PlayerPerspective.md) · [Release notes and test results](Docs/Release17.md)
 
 ## Development
 
@@ -400,7 +416,7 @@ The working project is on the G drive SSD at G:\GameDev\projects\Tidekin. Unreal
 |---|---|
 | [Build.cmd](Build.cmd) | Compile the local Development Editor module with the editor closed. |
 | [Play.cmd](Play.cmd) | Launch the project in editor game mode. |
-| [Verify.cmd](Verify.cmd) | Run 130 simulation tests and the accelerated screen and input check. |
+| [Verify.cmd](Verify.cmd) | Run 141 simulation tests and the accelerated screen and input check. |
 | [VerifyRelease.ps1](VerifyRelease.ps1) | Rescue Fern, restore the gardens, escort Moss, fly all three Windways and test the packaged menus at 1080p. Run the full campaign at 1440p plus an alternate path and a highland expedition without rendering. Add -CheckContinue to verify loading an existing save. Add -CheckPacing for both complete escape routes at 30 and 60 simulation steps per second and for the climb, the dive, the migration, the four-stop expedition and all three flights at 15, 60 and 120. Add -CheckDesktop to repeat the climb with the 1600 × 900 desktop settings and a 90 FPS cap. |
 | [Wild.cmd](Wild.cmd) | Reimport skinned meshes, animation clips, skin shader and sounds. Already imported. |
 | [KinVoices.cmd](KinVoices.cmd) | Reimport four family voices generated by Art/KinVoices.py. Already imported. |

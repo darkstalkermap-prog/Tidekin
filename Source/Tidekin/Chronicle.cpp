@@ -390,7 +390,7 @@ bool FChronicle::Save(FLineage& F,const FString& Slot)
     TArray<uint8> Bytes;
     FMemoryWriter Out(Bytes);
     Tree.Record(F,*this);
-    uint32 Version=0x544B0010;
+    uint32 Version=0x544B0011;
     Out<<Version;
     Pack(Out,F);
     PackCoast(Out,F);
@@ -406,6 +406,7 @@ bool FChronicle::Save(FLineage& F,const FString& Slot)
     Herd.Pack(Out);
     Reef.Pack(Out);
     Canopy.Pack(Out);
+    Grove.Pack(Out);
     if (FMath::Max(BestTime[0],BestTime[1])>70+2*Style.Flights.Count()) return false;
     if (Out.IsError() || !Style.ValidAward()) return false;
     uint32 Check=FCrc::MemCrc32(Bytes.GetData(),Bytes.Num());
@@ -426,7 +427,7 @@ bool FChronicle::Load(FLineage& F,const FString& Slot)
         uint32 Version=0,Check=0;
         FMemoryReader In(B);
         In<<Version;
-        if (Version<0x544B0003 || Version>0x544B0010) continue;
+        if (Version<0x544B0003 || Version>0x544B0011) continue;
         FChronicle S;
         FLineage Test;
         S.Pack(In,Test,Version==0x544B0003);
@@ -449,6 +450,7 @@ bool FChronicle::Load(FLineage& F,const FString& Slot)
         if (Version>=0x544B000E) S.Herd.Pack(In);
         if (Version>=0x544B000F) S.Reef.Pack(In);
         if (Version>=0x544B0010) S.Canopy.Pack(In);
+        if (Version>=0x544B0011) S.Grove.Pack(In);
         if (FMath::Max(S.BestTime[0],S.BestTime[1])>70+2*S.Style.Flights.Count()) continue;
         if (!S.Style.ValidAward() || !FMath::IsFinite(Test.Power) || !FMath::IsFinite(Test.PowerRest) ||
             Test.Power<0 || Test.Power>6 || Test.PowerRest<Test.Power || Test.PowerRest>24) continue;

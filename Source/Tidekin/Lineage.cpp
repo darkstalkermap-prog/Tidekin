@@ -164,14 +164,13 @@ void FLineage::Commit(int32 Option)
     Active = Meals = Nest = 0;
     Draft = false;
     Chasing = false;
-    for (int i=0;i<Enemies;i++) { State[i]=FStalker{}; Enemy(i).Health=100; }
+    RenewHunters();
     Swing=Dodge=GuardTime=AttackRest=DodgeRest=HitFlash=0; Guard(false);
     Power=PowerRest=0;
     ++Generation;
     Food = Water = 75;
     Breath = 100;
     Grace = 6;
-    Hunter.Pos = -Heir.Pos.GetSafeNormal(0.001, FVector::ForwardVector) * 2900;
     for (FFruit& Plant : Plants) Plant.Cooldown = 0;
     Say(FString::Printf(TEXT("Generation %d    /    Your heir leads a new family"), Generation));
 }
@@ -208,7 +207,7 @@ void FLineage::Update(float Dt, FVector Input, bool Sprint)
     Grace -= Dt;
     for (FFruit& Plant : Plants) Plant.Cooldown -= Dt;
     bool Running = Sprint && !Guarding && Dodge<=0 && Swing<=0 && !Input.IsNearlyZero() && (Breath > 0 || FreeRun);
-    Breath = FMath::Clamp(Breath + Dt * (Guarding ? -4.f : Running ? (FreeRun ? 0.f : -15.f) : (Sprint || Dodge>0 || Swing>0) ? 0.f : 13.f), 0.f, 100.f);
+    Breath = FMath::Clamp(Breath + Dt * (Guarding ? -4.f : Running ? (FreeRun ? 0.f : StarStage>=2 ? -11.25f : -15.f) : (Sprint || Dodge>0 || Swing>0) ? 0.f : 13.f), 0.f, 100.f);
     Food = FMath::Max(0.f, Food - Dt*(Coat==1 ? 1.08f : 1.f)*(0.66f + Ranks[8]*.045f + Ranks[6]*.055f + Ranks[0]*0.065f + (Running ? 0.5f : 0.f))/(1 + Ranks[1]*0.18f));
     Water = FMath::Max(0.f, Water - Dt*Weather.Thirst*(RidgeLore&2 ? .88f : 1.f)*(Coat==1 ? .80f : 1.f)*(Membrane ? .9f : 1.f)*(0.91f + Ranks[5]*.05f + Ranks[2]*0.065f + (Running ? 0.5f : 0.f)));
     FRunner& Lead = Kin[Active];
@@ -300,9 +299,10 @@ void FLineage::Update(float Dt, FVector Input, bool Sprint)
         FRunner& G=Herd[i];
         if (!G.Alive()) continue;
         Grazing[i]-=Dt;
-        FVector FromHunter=G.Pos-Hunter.Pos;
-        for (int j=1;j<Enemies;++j)
+        FVector FromHunter(Radius*3.,0,0);
+        for (int j=0;j<Enemies;++j)
         {
+            if (!Enemy(j).Alive() || State[j].Flee>0) continue;
             const FVector Other=G.Pos-Enemy(j).Pos;
             if (Other.SizeSquared()<FromHunter.SizeSquared()) FromHunter=Other;
         }

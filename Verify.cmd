@@ -7,7 +7,7 @@ if not exist "Saved\Logs" mkdir "Saved\Logs"
 if errorlevel 1 exit /b 1
 findstr /c:"Test Completed" "Saved\Logs\SimTests.log"
 findstr /c:"Result={Fail" "Saved\Logs\SimTests.log" >nul && exit /b 1
-findstr /c:"130 tests performed" "Saved\Logs\SimTests.log" >nul || exit /b 1
+findstr /c:"141 tests performed" "Saved\Logs\SimTests.log" >nul || exit /b 1
 "%UE%" "%CD%\Tidekin.uproject" -game -BasinSmoke -RenderOffscreen -windowed -ResX=1280 -ResY=720 -NoSplash -nosound -unattended -nop4 -stdout -abslog="%CD%\Saved\Logs\Smoke.log" > "Saved\SmokeOut.txt" 2>&1
 if errorlevel 1 exit /b 1
 findstr /c:"BasinSmoke result PASS" "Saved\Logs\Smoke.log" || exit /b 1

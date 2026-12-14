@@ -76,6 +76,8 @@ struct FAnimalMotion
     float Still=0, Searching=0, Rudder=0;
     bool Relaxed=false;
     float Signal=0, Soak=0, LookAtYaw=0, Gaze=0;
+    float Singing=0;
+    void SongPose(const FAnimalRig& Rig,TArray<FTransform>& Local,float Time,float Voice) const;
     int32 PredatorForm=0;
     // The simulation supplies the target levels. Only the visual response is filtered.
     float Threat=0,Watch=0,Alert=0;

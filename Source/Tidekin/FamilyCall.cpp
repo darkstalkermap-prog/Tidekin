@@ -18,7 +18,7 @@ bool FLineage::SeekFruit()
     const FVector P=Kin[Active].Pos;
     // Prefer the fruit right by the parent. Otherwise find a ripe plant
     // within a short walk. Avoid sending a child toward a nearby predator.
-    double Best=FMath::Min(1230.,double(SenseRadius())*.60);
+    double Best=FMath::Min(1230.,double(SenseRadius()-(StarStage>0 ? 800 : 0))*.60)+(StarStage>0 ? 800. : 0.);
     for (int I=0;I<Plants.Num();++I)
     {
         const auto& Plant=Plants[I];

@@ -69,7 +69,7 @@ bool FTidekinHerdSave::RunTest(const FString&)
     FMemoryReader In(Original);
     uint32 Version=0;
     In<<Version;
-    TestTrue(TEXT("The herd archive identifies itself as revision 16"),Version==0x544B0010 && !In.IsError());
+    TestTrue(TEXT("The herd archive identifies itself as revision 17"),Version==0x544B0011 && !In.IsError());
     TestTrue(TEXT("An active escort cannot create a save or overwrite a shore slot"),
         Scene.Escort && !S.Save(Scene,Empty.Name) && !IFileManager::Get().FileExists(*Empty.Path) &&
         Escort.Call(Scene) && !S.Save(Scene,Current.Name) && FFileHelper::LoadFileToArray(After,*Current.Path) &&

@@ -256,8 +256,19 @@ void FAnimalMotion::Play(const FAnimalRig& Rig,const FRunner& Animal,bool Predat
                          const int32* Ranks,float Time,float Delta,float Offset)
 {
     if (!Skin) return;
-    if (Skin->IsVisible()!=Animal.Alive()) Skin->SetVisibility(Animal.Alive(),Predator);
-    if (!Animal.Alive()) return;
+    const bool Falling=Predator && !Animal.Alive() && Animal.Fall>0;
+    const bool Visible=Animal.Alive() || Falling;
+    if (Skin->IsVisible()!=Visible) Skin->SetVisibility(Visible,Predator);
+    if (!Visible) return;
+    const float ElapsedFall=Falling ? 1.f-Animal.Fall : 0.f;
+    const float Fold=FMath::SmoothStep(.10f,.61f,ElapsedFall);
+    if (Falling)
+    {
+        // Absorb the last impact, then let the neck and legs buckle. The
+        // animal has already left combat and the body separation solver.
+        Acting=Signal=0;
+        Recoil=FMath::Max(0.f,.4f-ElapsedFall);
+    }
     const bool Reed=Rig.Graze.Frames>0;
     const FBodyPlan Plan(Ranks), Old(Growth<1 ? Ancestor : Ranks);
     const float LegScale=Reed ? FMath::Lerp(Old.Legs,Plan.Legs,Growth) : 1.f;
@@ -271,7 +282,7 @@ void FAnimalMotion::Play(const FAnimalRig& Rig,const FRunner& Animal,bool Predat
     Gallop=FMath::FInterpTo(Gallop,FMath::Clamp((Relative-(Predator?160.f:315.f))/100.f,0.f,1.f),Delta,10);
     const float Stride=Predator ? FMath::Lerp(58.f,90.f,Gallop) : FMath::Lerp(116.f,226.f,Gallop);
     Phase=FMath::Frac(Phase+Delta*Relative/Stride);
-    double IdlePhase=FMath::Frac((Time+Offset)/Rig.Idle.Duration);
+    double IdlePhase=FMath::Frac((Time+Offset-ElapsedFall)/Rig.Idle.Duration);
     float Activity=0, Progress=0;
     if (Acting>0)
     {
@@ -284,12 +295,15 @@ void FAnimalMotion::Play(const FAnimalRig& Rig,const FRunner& Animal,bool Predat
     const float Call=1.f-Signal/Rig.Signal.Duration;
     const float Listen=Signal>0 && Acting<=0 && Biting<=0 && Recoil<=0 && Dodging<=0 ?
         FMath::Clamp(FMath::Min(Call*8.f,(1.f-Call)*6.f),0.f,1.f) : 0.f;
-    const float Free=Reed ? 0.f : Response(Predator,Delta,Activity,Listen);
+    const float Free=Reed || Falling ? 0.f : Response(Predator,Delta,Activity,Listen);
     // An alert Shellback leaves its meal immediately. Suppress the residual
     // chew instead of letting the muzzle dip back down when it starts to flee.
     if (!Predator && !Reed && Alert>.96f) Acting=0.f;
     if (!Predator && !Reed) Activity*=1.f-Alert;
-    const bool Rest=Relaxed && Rig.Graze.Frames && Animal.Pace<5 && Signal<=0 && Acting<=0 &&
+    // Give feeding, defense and recoil priority over a sustained call.
+    const float Voice=Reed && Acting<=0 && Biting<=0 && Recoil<=0 && Dodging<=0 ?
+        FMath::SmoothStep(0.f,1.f,Singing)*(1.f-Bracing) : 0.f;
+    const bool Rest=Relaxed && Rig.Graze.Frames && Animal.Pace<5 && Signal<=0 && Acting<=0 && Voice<=0 &&
         Bracing<.04f && Biting<=0 && Dodging<=0 && Recoil<=0;
     Still=Rest ? Still+Delta : 0.f;
     const float StartDelay=3.2f+Offset*3.7f;
@@ -311,7 +325,7 @@ void FAnimalMotion::Play(const FAnimalRig& Rig,const FRunner& Animal,bool Predat
     for (int i=0;i<Local.Num();++i)
     {
         FTransform Pose=Rig.Idle.Pose(i,IdlePhase);
-        if (Searching>.001f) Pose=MixPose(Pose,Rig.Graze.Pose(i,SearchPhase),Searching);
+        if (Searching>.001f) Pose=MixPose(Pose,Rig.Graze.Pose(i,SearchPhase),Searching*(1-Voice));
         if (Motion>.002f)
         {
             FTransform Gait=MixPose(Rig.Walk.Pose(i,Phase),Rig.Run.Pose(i,Phase),Gallop);
@@ -322,7 +336,7 @@ void FAnimalMotion::Play(const FAnimalRig& Rig,const FRunner& Animal,bool Predat
             // Legs stay in their current stride while the head or ears signal.
             const bool Upper=i==Rig.Neck || i==Rig.Head || i==Rig.Jaw || Rig.Fans.Contains(i) ||
                 Rig.Gills.Contains(i) || Rig.Sails.Contains(i) || Rig.Shields.Contains(i);
-            const float Amount=Listen*(Upper ? 1.f : 1-Motion);
+            const float Amount=Listen*(Upper ? 1.f : 1-Motion)*(1-Voice);
             if (Amount>0) Pose=MixPose(Pose,Rig.Signal.Pose(i,Call),Amount);
         }
         if (Activity>0) Pose=MixPose(Pose,Rig.Action.Pose(i,Progress),Activity);
@@ -333,13 +347,14 @@ void FAnimalMotion::Play(const FAnimalRig& Rig,const FRunner& Animal,bool Predat
     }
     if (Reed) Shape(Rig,Local,Ranks,Plan,Old,FMath::Clamp((Size-.58f)/.42f,0.f,1.f));
     else Wildlife(Rig,Local,Predator,Size,Time+Offset*3.23f,Free);
-    const bool Busy=Searching>.01f || Signal>0 || Activity>0 || Bracing>.01f || Biting>0 || Recoil>0 || Dodging>0;
+    const bool Busy=Searching>.01f || Signal>0 || Voice>0 || Activity>0 || Bracing>.01f || Biting>0 || Recoil>0 || Dodging>0;
     Gaze=FMath::FInterpTo(Gaze,Busy ? 0.f : LookAtYaw*(1-.55f*Motion),Delta,6.f);
     if (Rig.Neck>=0) Local[Rig.Neck].ConcatenateRotation(FQuat(Rig.NeckUp,FMath::DegreesToRadians(Gaze*.56f)));
     if (Rig.Head>=0) Local[Rig.Head].ConcatenateRotation(FQuat(Rig.HeadUp,FMath::DegreesToRadians(Gaze*.44f)));
     if (Rig.Graze.Frames)
     {
         Form.Sculpt(Rig,Local);
+        if (Voice>0) SongPose(Rig,Local,Time+Offset*.22f,Voice);
         // The tip follows the base through a turn. Suppress the secondary
         // motion while a contact action is driving the entire silhouette.
         Rudder=FMath::FInterpTo(Rudder,Turn,Delta,6.5f);
@@ -364,9 +379,21 @@ void FAnimalMotion::Play(const FAnimalRig& Rig,const FRunner& Animal,bool Predat
     Curl=FMath::FInterpTo(Curl,Tuck,Delta,12.f);
     for (int N=0;N<Rig.Tail.Num();++N)
         Local[Rig.Tail[N]].ConcatenateRotation(FQuat(Rig.TailUp[N],-.088*Turn+.25*Curl));
+    FQuat Orientation=Face;
+    if (Fold>0)
+    {
+        const double Side=FMath::Sin(Offset*4.)<0 ? -1. : 1.;
+        Orientation=Face*FRotator(-2.5*Fold,0.,Side*8.*Fold).Quaternion();
+        if (Rig.Neck>=0 && Rig.BindPose.IsValidIndex(Rig.Neck))
+        {
+            const FQuat Neck=Rig.BindPose[Rig.Neck].GetRotation();
+            const FQuat Resting=FRotator(-12.*Fold,-Side*17.*Fold,Side*14.*Fold).Quaternion();
+            Local[Rig.Neck].ConcatenateRotation((Neck.Inverse()*Resting*Neck).GetNormalized());
+        }
+    }
     const float Jump=Leap*Leap*12;
-    const FVector Back=GroundMotion::Lift(Animal.Pos)+Face.GetUpVector()*(.52+(LegScale-Depth)*43*Size)+FVector(0,0,Jump);
-    const FTransform Body(Face,Back,FVector(1,Width,Depth)*Size);
+    const FVector Back=GroundMotion::Lift(Animal.Pos)+Face.GetUpVector()*(.52+((LegScale-Depth)*43-12.*Fold)*Size)+FVector(0,0,Jump);
+    const FTransform Body(Orientation,Back,FVector(1,Width,Depth)*Size);
     const float Track=Rig.Graze.Frames ? 4.f*Gallop*(1.f-Gallop)*Motion : 0.f;
     Stance.Fit(Rig.Ground,Local,Body,LegScale,Depth,Animal.Heading,Jump,Delta,Track);
     Rig.ClearMuzzle(Local,Body);

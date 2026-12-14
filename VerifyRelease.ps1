@@ -3,7 +3,7 @@
 param([switch]$CheckContinue,[switch]$CheckPacing,[switch]$CheckDesktop)
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
-$release = Join-Path $root 'Releases\V16\Windows'
+$release = Join-Path $root 'Releases\V17\Windows'
 $exe = (Resolve-Path (Join-Path $release 'Tidekin.exe')).Path
 $logs = New-Item -Path (Join-Path $root 'Saved\Logs') -ItemType Directory -Force
 function Test-TidekinBuild {
@@ -17,7 +17,7 @@ function Test-TidekinBuild {
         (Select-String -LiteralPath $log -Pattern 'Ensure condition failed|Fatal error:|: Error:|BasinSmoke .* : FAILED' -Quiet)) {
         throw "$Mode failed. See $log"
     }
-    Select-String -LiteralPath $log -Pattern 'result PASS|Cloudroot reunion|Undertow home|Herd meadow|Windways route|TidekinTrail result|Journey origin|Journey trials|Journey family|Journey output|restored generation' | ForEach-Object Line
+    Select-String -LiteralPath $log -Pattern 'result PASS|Starfall home|Cloudroot reunion|Undertow home|Herd meadow|Windways route|TidekinTrail result|Journey origin|Journey trials|Journey family|Journey output|restored generation' | ForEach-Object Line
 }
 $inputOptions = '-ResX=1920 -ResY=1080'
 if ($CheckContinue) {
@@ -25,6 +25,9 @@ if ($CheckContinue) {
     $original = (Get-FileHash -LiteralPath $file).Hash
     $inputOptions += ' -TidekinResume'
 }
+$displayFolder=(New-Item -ItemType Directory -Force -Path (Join-Path $root 'Saved\DisplayTest')).FullName
+Test-TidekinBuild 'StarJourney' ('-TidekinJourney -TidekinDisplayTest -ResX=1600 -ResY=900 -UserDir="' + $displayFolder + '"') 'Display check result PASS' 'Display'
+Test-TidekinBuild 'StarJourney' '-TidekinJourney -ResX=1920 -ResY=1080 -benchmark -fps=30' 'StarJourney result PASS'
 Test-TidekinBuild 'CanopyJourney' '-TidekinJourney -ResX=1920 -ResY=1080 -benchmark -fps=30' 'CanopyJourney result PASS'
 Test-TidekinBuild 'ReefJourney' '-TidekinJourney -ResX=1920 -ResY=1080 -benchmark -fps=30' 'ReefJourney result PASS'
 Test-TidekinBuild 'HerdJourney' '-TidekinJourney -ResX=1920 -ResY=1080 -benchmark -fps=30' 'HerdJourney result PASS'
@@ -35,6 +38,7 @@ Test-TidekinBuild 'TidekinTrail' '-TidekinJourney -TidekinRange -nullrhi -nosoun
 if ($CheckPacing) {
     foreach ($rate in 15,60,120) {
         Test-TidekinBuild 'TidekinTrail' "-TidekinJourney -TidekinRange -nullrhi -nosound -benchmark -fps=$rate" 'TidekinTrail result: PASSED' "Highlands$rate"
+        Test-TidekinBuild 'StarJourney' "-TidekinJourney -nullrhi -nosound -benchmark -fps=$rate" 'StarJourney result PASS' "Grove$rate"
         Test-TidekinBuild 'CanopyJourney' "-TidekinJourney -nullrhi -nosound -benchmark -fps=$rate" 'CanopyJourney result PASS' "Climb$rate"
         Test-TidekinBuild 'ReefJourney' "-TidekinJourney -nullrhi -nosound -benchmark -fps=$rate" 'ReefJourney result PASS' "Dive$rate"
         Test-TidekinBuild 'HerdJourney' "-TidekinJourney -nullrhi -nosound -benchmark -fps=$rate" 'HerdJourney result PASS' "Escort$rate"
@@ -54,6 +58,8 @@ if ($CheckDesktop) {
     $output = (New-Item -ItemType Directory -Force -Path (Join-Path $root 'Saved\DesktopClimb')).FullName
     $desktop = '-TidekinJourney -ResX=1600 -ResY=900 -ExecCmds="t.MaxFPS 90" -UserDir="' + $output + '"'
     Test-TidekinBuild 'CanopyJourney' $desktop 'CanopyJourney result PASS' 'DesktopClimb'
+    $starOutput = (New-Item -ItemType Directory -Force -Path (Join-Path $root 'Saved\DesktopStarfall')).FullName
+    Test-TidekinBuild 'StarJourney' ($desktop.Replace($output,$starOutput)) 'StarJourney result PASS' 'DesktopStarfall'
 }
 if ($CheckContinue -and ((Get-FileHash -LiteralPath $file).Hash -ne $original)) {
     throw 'Save file changed during the release check'

@@ -66,8 +66,11 @@ bool ABasinHUD::Chapter(const ABasinMode& Game,float W,float H,float K)
             Type(TEXT("A new family replaces the saved lineage."),A,Row+109,15,Amber);
             Type(TEXT("Choose again to confirm. Backspace cancels."),A,Row+134,14,Linen);
         }
+        Box(A,Y+225,412,43,Shade);
+        Type(TEXT("F2   Guide & settings"),A+14,Y+236,15,Fern,true);
+        Type(TEXT("F11   Fullscreen"),A+227,Y+236,15,Linen,true);
         Type(TEXT("F10    Quit"),A,H-60,14,Grey);
-        Type(TEXT("Orra     /     The Long Tide     /     Cloudroot    0.16"),A+115,H-60,14,Fern);
+        Type(TEXT("Orra     /     The Long Tide     /     Starfall    0.17"),A+115,H-60,14,Fern);
         return true;
     }
     if (S.Page==EChapter::Cell)

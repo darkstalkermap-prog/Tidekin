@@ -2,6 +2,7 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 #include "BasinScenery.h"
+#include "Settlements.h"
 #include "HAL/FileManager.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/Crc.h"
@@ -112,12 +113,80 @@ bool FTidekinStrikeTest::RunTest(const FString&)
     Victory.Hunter.Health=10;
     Victory.Strike();
     Victory.Combat(.26f);
-    TestTrue(TEXT("A defeated hunter retreats"),
-        Victory.Response==EResponse::Repel && Victory.State[0].Flee>30 && Victory.Repelled==1);
-    TestEqual(TEXT("A retreating hunter cannot be targeted"),Victory.NearestThreat(),-1);
-    Victory.State[0].Flee=.02f;
-    Victory.Combat(.04f);
-    TestEqual(TEXT("Recovered hunter returns at full health"),Victory.Hunter.Health,100.f);
+    TestTrue(TEXT("A lethal bite kills the hunter and preserves victory credit"),
+        Victory.Response==EResponse::Repel && Victory.Hunter.Health==0 && Victory.Repelled==1);
+    TestEqual(TEXT("A dead hunter cannot be targeted"),Victory.NearestThreat(),-1);
+    TestTrue(TEXT("A kill feeds the family and partly refunds bite effort"),
+        Victory.Food==92 && Victory.Breath==98 && Victory.Notice.Contains(TEXT("killed")));
+    TestTrue(TEXT("The collapse has no attack or flight timer"),
+        Victory.Hunter.Fall>0 && !Victory.State[0].Hunting && Victory.State[0].Flee==0);
+    for (int I=0;I<400;++I) Victory.Combat(.1f);
+    TestTrue(TEXT("The old flee timeout cannot resurrect the hunter"),
+        Victory.Hunter.Fall==0 && !Victory.Hunter.Alive() && Victory.HuntersKilled()==1);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FTidekinLethalCounter,"Tidekin.Sim.LethalCounter",EncounterFlags)
+bool FTidekinLethalCounter::RunTest(const FString&)
+{
+    FLineage F;
+    F.Hunter.Health=18;
+    F.Food=90;
+    Approach(F);
+    F.Combat(.21f);
+    F.Guard(true);
+    F.Combat(.21f);
+    TestTrue(TEXT("A timed counter can end the attack at exactly zero HP"),
+        F.Hunter.Health==0 && F.Counters==1 && F.Repelled==1 && F.Response==EResponse::Repel);
+    TestTrue(TEXT("No lingering attack, chase or prey"),
+        !F.Chasing && !F.State[0].Hunting && F.State[0].Windup==0 && F.State[0].Target<0 &&
+        F.State[0].Catch<0 && F.Hunter.Pace==0 && F.Kin[0].Health==100);
+    TestTrue(TEXT("Counter rewards are capped"),F.Food==100 && F.Breath==100);
+    F.Food=30;
+    F.Contact(0,EResponse::Hit);
+    TestTrue(TEXT("Further contact cannot claim a second reward"),F.Food==30 && F.Repelled==1);
+    F.Hunter.Pos=F.Kin[0].Pos;
+    FSettlement Town;
+    F.ResolveBodies(Town,0,0.f);
+    TestTrue(TEXT("A fallen predator has no collision footprint"),F.Hunter.Pos.Equals(F.Kin[0].Pos,.01));
+    F.Enemy(1).Pos=F.Kin[0].Pos+FVector(180,0,0);
+    TestEqual(TEXT("Targeting chooses the living animal beyond the body"),F.NearestThreat(),1);
+    F.Hunter.Pos=F.Herd[0].Pos+FVector(100,0,0);
+    F.Grazing[0]=3;
+    F.Update(.02f,FVector::ZeroVector,false);
+    TestTrue(TEXT("Shellbacks ignore the dead hunter and remain safe"),
+        F.Herd[0].Alive() && F.Grazing[0]>2.f && F.Herd[0].Pace==0);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FTidekinHunterSuccession,"Tidekin.Sim.HunterSuccession",EncounterFlags)
+bool FTidekinHunterSuccession::RunTest(const FString&)
+{
+    FEncounterSlot Temp;
+    FChronicle Story,Restored;
+    FLineage F,Next;
+    Story.ApplyOrigin(F,1);
+    for (int I=0;I<F.Enemies;++I)
+    {
+        F.Enemy(I).Health=1;
+        F.Contact(I,EResponse::Hit);
+    }
+    if (!TestTrue(TEXT("Save all cleared territories"),Story.Save(F,Temp.Slot))) return false;
+    if (!TestTrue(TEXT("Load all cleared territories"),Restored.Load(Next,Temp.Slot))) return false;
+    Next.Update(.02f,FVector::ZeroVector,false);
+    TestTrue(TEXT("No stalkers return or replay their falls on load"),
+        Next.HuntersKilled()==F.Enemies && Next.NearestThreat(40000)==INDEX_NONE &&
+        Next.Hunter.Fall==0 && !Next.Chasing && Next.Repelled==F.Enemies);
+    Next.Draft=true;
+    Next.Meals=3;
+    Next.Kin[2].Pos=F.Outliers[1].Pos;
+    Next.Commit(FLineage::KeepForm);
+    TestTrue(TEXT("Newcomers arrive with the next heir and lifetime history remains"),
+        Next.Generation==2 && Next.HuntersKilled()==0 && Next.Repelled==F.Enemies);
+    for (int I=0;I<Next.Enemies;++I)
+        TestTrue(TEXT("Fresh encounters begin away from the family"),
+            Next.Enemy(I).Health==100 && Next.State[I].Target<0 &&
+            FVector::Dist2D(Next.Enemy(I).Pos,Next.Kin[0].Pos)>1000.);
     return true;
 }
 

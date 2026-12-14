@@ -318,7 +318,7 @@ bool FTidekinExpeditionSaveTest::RunTest(const FString&)
         FMemoryReader Reader(Bytes);
         uint32 Version=0;
         Reader<<Version;
-        TestEqual(TEXT("Family archive version"),Version,uint32(0x544B0010));
+        TestEqual(TEXT("Family archive version"),Version,uint32(0x544B0011));
     }
     if (!TestTrue(TEXT("Read the expedition slot"),Restored.Load(Loaded,Current.Slot))) return false;
     TestTrue(TEXT("Patterns, coat and trail survive"),Loaded.Patterns==3 && Loaded.Coat==2 && Loaded.Trail==4);

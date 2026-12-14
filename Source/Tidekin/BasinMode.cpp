@@ -1,4 +1,5 @@
 #include "BasinMode.h"
+#include "GameFramework/GameUserSettings.h"
 #include "Kismet/GameplayStatics.h"
 #include "Sound/SoundWave.h"
 #include "UnrealClient.h"
@@ -50,6 +51,20 @@ void ABasinMode::BeginPlay()
         GConfig->GetFloat(TEXT("Tidekin.Camera"),TEXT("FieldOfView"),FieldOfView,GGameUserSettingsIni);
         FieldOfView=FMath::Clamp(FieldOfView,58.f,98.f);
         Sensitivity=FMath::Clamp(Sensitivity,.2f,2.5f);
+        GConfig->GetInt(TEXT("Tidekin.Camera"),TEXT("MusicLevel"),MusicLevel,GGameUserSettingsIni);
+        GConfig->GetInt(TEXT("Tidekin.Camera"),TEXT("WindowSize"),WindowSize,GGameUserSettingsIni);
+        GConfig->GetBool(TEXT("Tidekin.Camera"),TEXT("Fullscreen"),Fullscreen,GGameUserSettingsIni);
+        WindowSize=FMath::Clamp(WindowSize,0,2);
+        MusicLevel=FMath::Clamp(MusicLevel,0,4);
+        FApp::SetVolumeMultiplier(MusicLevel*.25f);
+        if (GEngine && GEngine->GetGameUserSettings() && (Fullscreen || WindowSize!=1))
+        {
+            auto& User=*GEngine->GetGameUserSettings();
+            const FIntPoint Sizes[]={FIntPoint(1280,720),FIntPoint(1600,900),FIntPoint(1920,1080)};
+            User.SetFullscreenMode(Fullscreen ? EWindowMode::WindowedFullscreen : EWindowMode::Windowed);
+            User.SetScreenResolution(Fullscreen ? User.GetDesktopResolution() : Sizes[WindowSize]);
+            User.ApplyResolutionSettings(false);
+        }
     }
     BuildWorld();
     Eye = GetWorld()->SpawnActor<ACameraActor>();
@@ -155,6 +170,16 @@ void ABasinMode::BuildWorld()
         Forest.Create(Root);
         Birds.Create(Root);
         RescueVine.Create(Root);
+        Blossoms.Build(Land,Mat);
+        Lanterns.Build(Land,Mat);
+        for (auto& Ornament:Plumes) Ornament.Build(Land,Mat);
+        StarLight=NewObject<UPointLightComponent>(Land);
+        StarLight->SetMobility(EComponentMobility::Movable);
+        StarLight->SetLightColor(FLinearColor(.28f,.92f,1.f));
+        StarLight->SetAttenuationRadius(410);
+        StarLight->SetCastShadows(false);
+        StarLight->SetVisibility(false);
+        StarLight->RegisterComponent();
     }
     PreviewFill=NewObject<UPointLightComponent>(Land);
     PreviewFill->SetMobility(EComponentMobility::Movable);
@@ -182,6 +207,7 @@ void ABasinMode::HandleInput(APlayerController& PC, float Dt)
         UKismetSystemLibrary::QuitGame(this,&PC,EQuitPreference::Quit,false);
         return;
     }
+    if (Options(PC)) return;
     if (Climb.Active()) { CanopyInput(PC,Dt); return; }
     if (Dive.Active()) { ReefInput(PC,Dt); return; }
     if (Escort.Active()) { WalkHerd(PC,Dt); return; }
@@ -388,6 +414,9 @@ void ABasinMode::HandleInput(APlayerController& PC, float Dt)
         F.Say(Story.Goal(F));
     }
     F.CanopyStage=Story.Canopy.Stage();
+    F.StarStage=Story.Grove.Blooms;
+    if (!Story.Run.Active()) StarInput(PC,Dt);
+    else if (GrovePath.Tracking) GrovePath.Reset(Story.Grove);
     MoveOnShore(PC,Dt);
     const bool AtFruit=F.GuideHere;
     const bool WasChased=F.Chasing;
@@ -436,8 +465,10 @@ void ABasinMode::HandleInput(APlayerController& PC, float Dt)
     Story.ObserveDefense(F);
     if (F.Response==EResponse::Counter || F.Response==EResponse::Repel)
     {
+        const FString Result=F.Notice;
         Story.Raise(F,TEXT("learned from the fight"),1);
         RecordMemory(FChronicle::Protect);
+        if (F.Response==EResponse::Repel) { F.Say(Result); SaveNow(); }
     }
     Story.Tick(F,Dt,Down(EKeys::LeftShift),Prior);
     AutoTime+=Dt;
@@ -533,6 +564,7 @@ void ABasinMode::Animate(float Dt)
             if (Gap.X<0 && FMath::Abs(Gap.Y)<114.)
                 A.Tuck=(Gap.Y<0?-1.f:1.f)*(1.f-FMath::SmoothStep(163.f,295.f,float(Gap.Size2D())));
         }
+        A.Singing=Title || Study || Trial.Active() || Escort.Active() || Story.Run.Active() ? 0.f : GrovePath.Voice*(Active ? 1.f : .62f);
         A.CanopyGrowth=Title ? 0.f : float(Story.Canopy.Stage());
         A.ReefGrowth=Title ? 0.f : float(Story.Reef.Count());
         A.Style(Title ? nullptr : &Story.Style);
@@ -714,12 +746,14 @@ void ABasinMode::Tick(float DeltaSeconds)
     const float Dt = FMath::Min(0.08f, DeltaSeconds);
     Clock+=Dt;
     HandleInput(*PC,Dt);
-    Animate(Dt);
+    Animate(OptionsOpen ? 0.f : Dt);
+    if (StarLight) StarScene(OptionsOpen ? 0.f : Dt);
     HabitatAudio(Dt);
     if (Brush) BendBrush();
 #if WITH_DEV_AUTOMATION_TESTS
     static const bool Smoke = FParse::Param(FCommandLine::Get(),TEXT("BasinSmoke"));
-    if (Demo && FParse::Param(FCommandLine::Get(),TEXT("CanopyJourney"))) CanopyJourney(*PC,Dt);
+    if (Demo && FParse::Param(FCommandLine::Get(),TEXT("StarJourney"))) StarJourney(*PC,Dt);
+    else if (Demo && FParse::Param(FCommandLine::Get(),TEXT("CanopyJourney"))) CanopyJourney(*PC,Dt);
     else if (Demo && FParse::Param(FCommandLine::Get(),TEXT("ReefJourney"))) ReefJourney(*PC,Dt);
     else if (Demo && FParse::Param(FCommandLine::Get(),TEXT("HerdJourney"))) HerdJourney(*PC,Dt);
     else if (Demo && FParse::Param(FCommandLine::Get(),TEXT("WindJourney"))) WindJourney(*PC,Dt);
@@ -737,7 +771,16 @@ void ABasinMode::MoveOnShore(APlayerController& PC,float Dt)
     auto Down=[&](FKey Key){return PC.IsInputKeyDown(Key);};
     CameraInput(PC,Dt);
     const FVector Input(Down(EKeys::W)-Down(EKeys::S),Down(EKeys::D)-Down(EKeys::A),0);
-    const FVector Direction=FRotator(0,ViewYaw,0).RotateVector(Input.GetSafeNormal());
+    FVector Direction=FRotator(0,ViewYaw,0).RotateVector(Input.GetSafeNormal());
+    if (GrovePath.Tracking && !Story.Run.Active() && !Trial.Active() && !Escort.Active() && Input.IsZero() && Down(EKeys::Up))
+    {
+        Direction=StarCourse();
+        if (!Direction.IsNearlyZero())
+        {
+            const float Aim=Direction.Rotation().Yaw;
+            Yaw=FRotator::NormalizeAxis(Yaw+FMath::FindDeltaAngleDegrees(Yaw,Aim)*(1.f-FMath::Exp(-5.f*Dt)));
+        }
+    }
     Travel=FMath::Lerp(Travel,Direction,1.-FMath::Exp(-(Input.IsZero()?27.:18.)*Dt));
     if (Travel.SizeSquared()<.0001) Travel=FVector::ZeroVector;
     F.Guard(Down(EKeys::RightMouseButton));

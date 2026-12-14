@@ -1,4 +1,5 @@
 #include "Lineage.h"
+#include "BasinScenery.h"
 #include "TidalWater.h"
 #include "Terrain.h"
 
@@ -50,11 +51,38 @@ bool FLineage::Eligible(int32 I) const
     return I>=0 && I<TraitCount && (I<6 || (Discovered & (1<<(I-5))));
 }
 
+int32 FLineage::HuntersKilled() const
+{
+    int32 Count=0;
+    for (int I=0;I<Enemies;++I) if (!Enemy(I).Alive()) ++Count;
+    return Count;
+}
+
+void FLineage::RenewHunters()
+{
+    // A new generation gives empty territories to newcomers. Approach from
+    // the far side of each territory, away from the newly grown heir.
+    for (int I=0;I<Enemies;++I)
+    {
+        FRunner& H=Enemy(I);
+        State[I]=FStalker{};
+        if (!H.Alive() || I==0)
+        {
+            H=FRunner{};
+            const FVector Away=(Homes[I]-Kin[0].Pos).GetSafeNormal(.001,FVector::ForwardVector);
+            H.Pos=BasinScenery::Resolve(Homes[I]+Away*(I==0 ? 2900. : 1800.),88.);
+            H.Heading=(-Away).Rotation().Yaw;
+        }
+        H.Health=100;
+    }
+}
+
 int32 FLineage::NearestThreat(float Range) const
 {
     int32 Found=-1;
     for (int i=0;i<Enemies;++i)
     {
+        if (!Enemy(i).Alive()) continue;
         float Gap=FVector::Dist(Enemy(i).Pos,Kin[Active].Pos);
         if (State[i].Flee<=0 && Gap<Range) { Found=i; Range=Gap; }
     }
@@ -93,6 +121,7 @@ bool FLineage::Evade(FVector Direction)
 void FLineage::Contact(int32 Index, EResponse Event)
 {
     FRunner& H=Enemy(Index);
+    if (!H.Alive()) return;
     FStalker& A=State[Index];
     Responding=Index;
     Response=Event;
@@ -106,11 +135,23 @@ void FLineage::Contact(int32 Index, EResponse Event)
         if (H.Health<=0)
         {
             ++Repelled;
-            A.Flee=36;
-            A.Windup=A.Stun=0;
-            A.Hunting=false;
+            A=FStalker{};
+            H.Pace=0;
+            H.AttemptedStep=FVector::ZeroVector;
             Response=EResponse::Repel;
-            Say(TEXT("The Bankstalker retreats. Your family has room to feed"));
+            if (Escort)
+            {
+                // The same territorial pair return for the next scripted raid.
+                H.Health=1;
+                A.Flee=4.f;
+                A.Impact=.4f;
+                Say(TEXT("The Bankstalker breaks off its rush"));
+                return;
+            }
+            H.Fall=1.f;
+            Food=FMath::Min(100.f,Food+24.f);
+            Breath=FMath::Min(100.f,Breath+14.f);
+            Say(TEXT("Bankstalker killed    /    Family fed and breath restored"));
         }
     }
 }
@@ -124,6 +165,8 @@ void FLineage::Combat(float Dt)
     AttackRest=FMath::Max(0.f,AttackRest-Dt);
     DodgeRest=FMath::Max(0.f,DodgeRest-Dt);
     HitFlash=FMath::Max(0.f,HitFlash-Dt);
+    for (int I=0;I<Enemies;++I)
+        Enemy(I).Fall=FMath::Max(0.f,Enemy(I).Fall-Dt);
     const int Nearest=NearestThreat(BiteRange()+90);
     if ((Swing>0 || Guarding) && Nearest>=0)
         Lead.Heading=FMath::FixedTurn(Lead.Heading,(Enemy(Nearest).Pos-Lead.Pos).Rotation().Yaw,780*Dt);
@@ -146,6 +189,12 @@ void FLineage::Combat(float Dt)
         FRunner& H=Enemy(i);
         FStalker& A=State[i];
         H.AttemptedStep=FVector::ZeroVector;
+        if (!H.Alive())
+        {
+            H.Pace=0;
+            A=FStalker{};
+            continue;
+        }
         // Keep snouts clear at rest when two animals are facing each other.
         for (int j=0;j<3;++j)
         {
@@ -198,8 +247,7 @@ void FLineage::Combat(float Dt)
                 H.Heading=FMath::FixedTurn(H.Heading,(Lead.Pos-H.Pos).Rotation().Yaw,640.f*Dt);
             A.Windup-=Dt;
             H.Pace=0;
-            Chasing=true;
-            if (A.Windup>0) continue;
+            if (A.Windup>0) { Chasing=true; continue; }
             FRunner& K=Kin[A.Target];
             A.Recovery=1.42f;
             const bool Defending=A.Target==Active;
@@ -233,6 +281,7 @@ void FLineage::Combat(float Dt)
                 Contact(i,EResponse::Hurt);
                 Say(Defending ? TEXT("Bitten    /    Brace or dodge the next rush") : TEXT("A relative is hurt    /    Tab to switch"));
             }
+            Chasing|=H.Alive();
             continue;
         }
         int Victim=-1;

@@ -4,6 +4,7 @@
 #include "HerdPass.h"
 #include "ReefDive.h"
 #include "CanopyTrail.h"
+#include "StarTrail.h"
 #include "Heritage.h"
 #include "Industry.h"
 #include "Atelier.h"
@@ -52,6 +53,7 @@ struct FChronicle
     FHerdRecord Herd;
     FReefLog Reef;
     FCanopyRecord Canopy;
+    FStarRecord Grove;
     float Front(const FLineage& F) const;
     void SeasonStep(FLineage& F,float Dt) const;
     FCouncil Council;

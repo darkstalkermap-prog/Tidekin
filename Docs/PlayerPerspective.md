@@ -1,5 +1,13 @@
 # Tidekin from the player's side
 
+## Finding my feet
+
+On shore I can press **F2** to learn how to feed Pip, change the camera and see how to fight. I can also follow a gold moth and grow a pair of feelers before the first succession. The first song needs only two notes. I can miss as often as I need. The flowers, new growth and returning moths show me what changed when I come back.
+
+A Bankstalker can die on the main coast. If I risk a fight, I can feed the family and clear a spot to forage for this generation. If I prefer to avoid it, a fully grown Lantern plume lets me call the flock and run past.
+
+## The Long Tide
+
 **If I teach my family the way out today, will my descendants remember it when the water rises?**
 
 That question gives the desktop campaign its ending. I win when I reach a flower on high ground with my heir and call before the Long Tide crests. My next challenge is to get both banks out, finish by the other route or beat my time. I can stay on the same coast and see what my family changed.

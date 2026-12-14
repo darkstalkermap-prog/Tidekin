@@ -158,7 +158,11 @@ void FAnimalRig::BindClearance(bool Predator,bool Grazer)
         }
         else
         {
-            Add(1,-63,30,5); Add(2,-79,26,4); Add(3,-95,26,3); Add(3,-110,30,2); Add(3,-119,37,1);
+            Add(1,-63,30,5); Add(2,-79,26,4); Add(3,-95,26,3);
+            // The extended rudder can clear a ridge at both ends yet
+            // touch it between the heel and the new lantern follicles.
+            Add(3,-104,28.4,1.7); Add(3,-110,30,2); Add(3,-115,34.5,1);
+            Add(3,-119,37,1);
         }
     }
     if (!Predator && !Grazer)

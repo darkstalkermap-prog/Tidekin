@@ -51,8 +51,10 @@ python -m http.server 8000 --bind 127.0.0.1
 
 Open [Tidekin locally](http://127.0.0.1:8000/). The root `index.html` loads scripts and models from `Web/` over HTTP.
 
-## GitHub Pages
+## Publishing to GitHub Pages
 
 Commit the root `index.html` and `.nojekyll` alongside `Web/tidekin.js`, `Web/style.css`, `Web/shell.svg`, `Web/assets/` and `Web/THREE-LICENSE.txt`. Rebuild and commit the bundle whenever you change the JavaScript source.
 
-In **Settings → Pages**, select **Deploy from a branch**, choose **main** and **/ (root)**, then save. Share the Pages URL once deployment finishes.
+After pushing to **main**, run [PublishWeb.ps1](../Tools/PublishWeb.ps1) from PowerShell. It reads the committed files from remote main and updates **gh-pages** with only the nine files needed to play. A repeat run skips an unchanged build. It leaves your working files and Git index alone.
+
+Pages is set to deploy the root of **gh-pages**. Check [the live game](https://darkstalkermap-prog.github.io/Tidekin/) once the build finishes.

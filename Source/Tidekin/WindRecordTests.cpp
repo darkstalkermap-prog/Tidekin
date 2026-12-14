@@ -44,6 +44,7 @@ struct FWindRecordSlot
             if (Version>=0x544B000E) S.Herd.Pack(Out);
             if (Version>=0x544B000F) S.Reef.Pack(Out);
             if (Version>=0x544B0010) S.Canopy.Pack(Out);
+            if (Version>=0x544B0011) S.Grove.Pack(Out);
         }
         uint32 Check=FCrc::MemCrc32(Bytes.GetData(),Bytes.Num());
         Out<<Check;
@@ -156,7 +157,7 @@ bool FTidekinWindSave::RunTest(const FString&)
     FMemoryReader In(Bytes);
     uint32 Version=0;
     In<<Version;
-    TestTrue(TEXT("Family records use revision 16"),!In.IsError() && Version==0x544B0010);
+    TestTrue(TEXT("Family records use revision 17"),!In.IsError() && Version==0x544B0011);
     for (int I=0;I<3;++I)
         TestTrue(TEXT("The exact hit counts and times round trip"),Loaded.Style.Flights.Best[I]==6+I &&
             Loaded.Style.Flights.Seconds[I]==20.25f+2.25f*I);
@@ -171,6 +172,10 @@ bool FTidekinWindSave::RunTest(const FString&)
         Fixture.Write(S,F,0x544B000F,All,1) && Loaded.Load(Restored,Fixture.Slot) &&
         Loaded.Reef.Beds==5 && Loaded.Canopy.Count()==0 && Loaded.Canopy.Best==0 &&
         Loaded.Style.Sunwing && Loaded.BestTime[0]==75.75f)) return false;
+    S.Canopy.Seeds=21;
+    if (!TestTrue(TEXT("Revision 16 keeps the canopy without adding star flowers"),
+        Fixture.Write(S,F,0x544B0010,All,1) && Loaded.Load(Restored,Fixture.Slot) &&
+        Loaded.Reef.Beds==5 && Loaded.Canopy.Seeds==21 && Loaded.Grove.Blooms==0)) return false;
     Partial.Best[2]=0;
     Partial.Seconds[2]=0;
     S.Style.Flights=Partial;

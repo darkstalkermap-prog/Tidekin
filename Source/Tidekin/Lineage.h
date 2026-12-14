@@ -13,6 +13,7 @@ struct FRunner
     enum { LeftFan, RightFan, LeftFin, RightFin, Fluke, Extensions };
     FVector3f Reach[Extensions]={FVector3f::ZeroVector,FVector3f::ZeroVector,FVector3f::ZeroVector,
         FVector3f::ZeroVector,FVector3f::ZeroVector};
+    float Fall=0; // Transient predator collapse. Health alone persists across saves.
     bool Alive() const { return Health > 0; }
 };
 
@@ -46,6 +47,7 @@ struct FLineage
     float WildFear=480;
     bool Escort=false;
     float HerdSong=0;
+    int32 StarStage=0;
     int32 CanopyStage=0; // Derived from the family record on each shore step.
     int32 DeathCause[3]={};
     int32 Active=0, Generation=1, Meals=0, Nest=0;
@@ -121,6 +123,8 @@ struct FLineage
     bool Eligible(int32 Option) const;
     FRunner& Enemy(int32 I) { return I==0 ? Hunter : Outliers[I-1]; }
     const FRunner& Enemy(int32 I) const { return I==0 ? Hunter : Outliers[I-1]; }
+    int32 HuntersKilled() const;
+    void RenewHunters();
     int32 NearestThreat(float Range=1000) const;
     float Power=0, PowerRest=0;
     bool Awaken();
@@ -138,7 +142,7 @@ struct FLineage
     int32 Nearby() const;
     int32 Living() const;
     bool Mature() const { return Kin[2].Alive() && Meals == 3; }
-    float SenseRadius() const { return 1500 + Ranks[2]*375 + (Eyespot ? 240 : 0) + 125*LearnedSight; }
+    float SenseRadius() const { return 1500 + (StarStage>=1 ? 800 : 0) + Ranks[2]*375 + (Eyespot ? 240 : 0) + 125*LearnedSight; }
     float Scale(int32 Index) const { return Index == 2 ? 0.58f + 0.14f * Meals : 1.f; }
     float StrideSpeed(int Pattern,int ExtraRank=0) const
     {

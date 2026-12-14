@@ -1,4 +1,10 @@
-# Tidekin art sources · 0.16
+# Tidekin art sources · 0.17
+
+## Starfall
+
+[StarGrove](../Source/Tidekin/StarGrove.cpp) builds the three groves along the shore. [StarMoths](../Source/Tidekin/StarMoths.cpp) animates the guide and the returning flocks. [StarPlume](../Source/Tidekin/StarPlume.cpp) grows a new crest, fins and plume on the family. Inspect the [studio view](../Docs/StarStudio.png) and [Lantern call](../Docs/LanternCall.png).
+
+[ExportWeb.py](../Tools/ExportWeb.py) exports the Reed12, Hunter06 and Shell07 rigs and animation clips for the [browser edition](../Web/README.md). Run Blender from the repository root with the script in background mode. The generated GLB files are in Web/assets.
 
 ## Cloudroot
 
