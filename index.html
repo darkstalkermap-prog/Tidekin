@@ -3,7 +3,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#092a2c"><title>Tidekin · The Long Tide</title>
 <meta name="description" content="Raise a family, pass down your traits and race the Long Tide in this 3D evolution adventure. Play in your browser with touch or keyboard.">
-<base href="./Web/"><link rel="icon" href="shell.svg"><link rel="stylesheet" href="style.css?v=17.1">
+<base href="./Web/"><link rel="icon" href="shell.svg"><link rel="stylesheet" href="style.css?v=18">
 </head><body>
 <main id="game">
 <canvas id="sea" aria-label="The tidal coast"></canvas><canvas id="micro" hidden></canvas>
@@ -21,19 +21,19 @@
     </div>
     <div id="loading" role="status">Waking the coast…</div>
   </div>
-  <div id="insignia">TIDEKIN &nbsp; / &nbsp; WEB EDITION &nbsp; · &nbsp; 0.17</div>
+  <div id="insignia">TIDEKIN &nbsp; / &nbsp; WEB EDITION &nbsp; · &nbsp; 0.18</div>
 </section>
 <div id="toolbar"><button data-go="full" aria-label="Fullscreen" title="Fullscreen"><svg viewBox="0 0 24 24"><path d="M9 4H4V9M15 4H20V9M20 15V20H15M9 20H4V15"/></svg></button><button data-go="pause" aria-label="Pause" title="Pause" hidden><svg viewBox="0 0 24 24"><path d="M9 5V19M15 5V19"/></svg></button></div>
 <section id="hud" hidden>
-  <div id="stats"><div id="area"></div><div id="health" class="bar"><i></i></div><div id="breath" class="bar"><i></i></div><div id="gen"></div></div>
+  <div id="stats"><button id="lantern" data-go="lantern" hidden>Lantern call</button><div id="area"></div><div id="health" class="bar"><i></i></div><div id="breath" class="bar"><i></i></div><div id="gen"></div></div>
   <div id="objective"><div class="row"><b id="chapter"></b><strong id="count"></strong></div><div id="hint"></div><div class="bar" id="pulse" hidden><i></i></div></div>
   <div id="nav"><span id="bearing">➤</span><span id="meters"></span></div>
   <div id="target" hidden><b id="targetname"></b><div class="bar"><i></i></div></div>
   <div id="notice" role="status"></div>
   <div id="hudbuttons"><button data-go="map" title="Map (M)">Map</button><button data-go="help" title="Guide (H)">?</button></div>
   <div id="kb"></div><div id="stick"><div></div></div>
-  <div id="moves"><button data-bind="guard">Brace</button><button data-bind="bite">Bite</button><button data-bind="speed">Run</button><button data-bind="act" class="sun" id="primary">Face</button></div>
+  <div id="moves"><button data-bind="guard">Brace</button><button data-bind="bite">Bite</button><button data-bind="speed">Run</button><button data-bind="act" class="sun" id="primary">Follow</button></div>
 </section>
 <div id="modal" hidden><section id="sheet" role="dialog" tabindex="-1" aria-labelledby="dialog-heading" aria-modal="true"><div id="body"></div></section></div>
-</main><script type="module" src="tidekin.js?v=17.1"></script>
+</main><script type="module" src="tidekin.js?v=18"></script>
 </body></html>
