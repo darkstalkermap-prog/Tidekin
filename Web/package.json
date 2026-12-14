@@ -1,0 +1,17 @@
+{
+  "name": "tidekin",
+  "version": "0.17.0",
+  "description": "",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "build": "esbuild src/game.js --bundle --minify --outfile=tidekin.js --legal-comments=eof"
+  },
+  "type": "module",
+  "private": true,
+  "dependencies": {
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}
